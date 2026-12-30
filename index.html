@@ -3,69 +3,68 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gilla 2D VR Arena - Giant Player</title>
+  <title>Gilla Full 3D VR Arena</title>
   <style>
     * { box-sizing: border-box; user-select: none; }
-    body { margin: 0; overflow: hidden; background: #090d16; font-family: system-ui, sans-serif; color: #fff; }
-    #top-bar {
-      position: fixed; top: 8px; left: 8px; right: 8px; z-index: 30;
-      display: flex; gap: 5px; flex-wrap: wrap; justify-content: center;
+    body { margin: 0; overflow: hidden; background: #0f172a; font-family: system-ui, sans-serif; color: #fff; }
+    #hud {
+      position: fixed; top: 10px; left: 10px; right: 10px; z-index: 20;
+      display: flex; gap: 6px; flex-wrap: wrap; justify-content: center;
     }
     button {
-      background: #22c55e; color: #052e16; border: none; padding: 6px 10px;
-      border-radius: 8px; font-size: 12px; font-weight: 800; cursor: pointer;
+      background: #1e293b; color: #f8fafc; border: 1px solid #475569;
+      padding: 8px 12px; border-radius: 10px; font-size: 13px; font-weight: 800; cursor: pointer;
     }
-    button.active { background: #22c55e; color: #052e16; border: 1px solid #4ade80; }
-    button.alt { background: #1e293b; color: #f8fafc; border: 1px solid #475569; }
-    button.vr { background: #22c55e; color: #052e16; font-size: 14px; padding: 7px 14px; }
-    canvas#game { display: block; width: 100vw; height: 100vh; touch-action: none; }
+    button.vr { background: #22c55e; color: #052e16; font-size: 16px; padding: 10px 18px; border: none; }
+    button.active { background: #22c55e; color: #052e16; border-color: #4ade80; }
+    #tip {
+      position: fixed; bottom: 10px; left: 10px; right: 10px; text-align: center;
+      background: rgba(15,23,42,0.85); padding: 8px; border-radius: 8px; font-size: 12px; z-index: 20;
+    }
+    canvas { display: block; width: 100vw; height: 100vh; }
   </style>
 </head>
 <body>
-  <div id="top-bar">
-    <button id="vrBtn" class="vr">🥽 ENTER VR</button>
-    <button id="tool-grab" class="active" onclick="setTool('grab')">✊ Grab</button>
-    <button class="alt" onclick="doPunch()">🥊 Punch</button>
-    <button id="tool-knife" class="alt" onclick="setTool('knife')">🔪 Knife</button>
-    <button id="tool-tape" class="alt" onclick="setTool('tape')">🩹 Tape</button>
-    <button class="alt" onclick="doPump()">🎈 Pump</button>
-    <button class="alt" onclick="doFeed()">🍌 Feed</button>
-    <button class="alt" onclick="doCheesePull()">🧀 Pull</button>
-    <button class="alt" onclick="cycleApe()">🦍 Ape</button>
-    <button class="alt" onclick="cycleFill()">🍰 Fill</button>
-    <button id="btn-slow" class="alt" onclick="toggleSlow()">🐢 Slow</button>
-    <button class="alt" onclick="resetAll()">🔄 Reset</button>
+  <div id="hud">
+    <button id="vrBtn" class="vr">🥽 ENTER 3D VR</button>
+    <button id="b-grab" class="active" onclick="setMode('grab')">✊ Grab/Pull</button>
+    <button onclick="doPunch()">🥊 Punch</button>
+    <button id="b-knife" onclick="setMode('knife')">🔪 Knife</button>
+    <button id="b-tape" onclick="setMode('tape')">🩹 Tape</button>
+    <button onclick="doPump()">🎈 Pump</button>
+    <button onclick="doFeed()">🍌 Feed</button>
+    <button onclick="doSqueeze()">🤯 Squeeze</button>
+    <button onclick="doPull()">🧀 Cheese Pull</button>
+    <button onclick="swapApe()">🦍 Swap Ape</button>
+    <button onclick="swapFill()">🍰 Filling</button>
+    <button onclick="resetAll()">🔄 Reset</button>
   </div>
-
-  <canvas id="game"></canvas>
+  <div id="tip">Tap ENTER 3D VR! Inside VR: Touch the floating colored spheres on your right to switch tools, or grab Gilla with both triggers & pull apart!</div>
+  <canvas id="c"></canvas>
 
   <script>
-    const canvas = document.getElementById('game');
-    const ctx = canvas.getContext('2d');
+    const canvas = document.getElementById('c');
+    const gl = canvas.getContext('webgl', { xrCompatible: true, antialias: true });
 
     const APES = [
-      { name: 'Gilla', fur: '#22c55e', dark: '#15803d', skin: '#cbd5e1' },
-      { name: 'Monkrot', fur: '#9333ea', dark: '#6b21a8', skin: '#cbd5e1' },
-      { name: 'Gorilla Tag', fur: '#272f3d', dark: '#111827', skin: '#94a3b8' },
-      { name: 'Lethal Ape', fur: '#78350f', dark: '#451a03', skin: '#d6d3d1' }
+      { name: 'Gilla', fur: [0.13, 0.77, 0.37], skin: [0.82, 0.85, 0.89] },
+      { name: 'Monkrot', fur: [0.58, 0.20, 0.92], skin: [0.82, 0.85, 0.89] },
+      { name: 'Gorilla Tag', fur: [0.16, 0.19, 0.25], skin: [0.62, 0.67, 0.74] },
+      { name: 'Lethal Ape', fur: [0.48, 0.22, 0.07], skin: [0.84, 0.81, 0.78] }
     ];
     const FILLS = [
-      { name: 'Cheese', c1: '#facc15', c2: '#eab308' },
-      { name: 'Cake', c1: '#f472b6', c2: '#fef08a' },
-      { name: 'Watermelon', c1: '#fb7185', c2: '#4ade80' },
-      { name: 'Confetti', c1: '#38bdf8', c2: '#facc15' }
+      { name: 'Cheese', col: [0.98, 0.82, 0.08] },
+      { name: 'Cake', col: [0.96, 0.45, 0.71] },
+      { name: 'Watermelon', col: [0.98, 0.35, 0.45] },
+      { name: 'Confetti', col: [0.22, 0.74, 0.97] }
     ];
 
-    let apeIdx = 0, fillIdx = 0, tool = 'grab', slowMo = false;
-    let ripped = false, inflation = 1, belly = 1, taped = false;
-    let ape = { x: 450, y: 285, vx: 0, vy: 0, rot: 0, vrot: 0 };
-    let halves = { lx: 0, ly: 0, lrot: 0, rx: 0, ry: 0, rrot: 0, hx: 0, hy: 0, hrot: 0 };
-    let hands = [
-      { x: 245, y: 375, px: 245, py: 375, grab: false },
-      { x: 655, y: 375, px: 655, py: 375, grab: false }
-    ];
-    let particles = [], burps = [];
+    let apeIdx = 0, fillIdx = 0, mode = 'grab';
+    let ripped = false, taped = false, stretch = 0, scaleBody = 1, bellyScale = 1, headScale = 1, headRed = 0;
+    let pos = [0, 1.15, -1.35], vel = [0, 0, 0], spin = 0;
+    let chunks = [];
 
+    // Web Audio Sound Effects
     let actx = null;
     function sfx(type) {
       try {
@@ -75,405 +74,421 @@
         o.connect(g); g.connect(actx.destination);
         const t = actx.currentTime;
         if (type === 'rip') {
-          o.type = 'sawtooth'; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.35);
-          g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.35);
+          o.type = 'sawtooth'; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.35);
+          g.gain.setValueAtTime(0.28, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.35);
           o.start(t); o.stop(t + 0.35);
         } else if (type === 'punch') {
           o.type = 'triangle'; o.frequency.setValueAtTime(240, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.2);
-          g.gain.setValueAtTime(0.3, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.2);
+          g.gain.setValueAtTime(0.32, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.2);
           o.start(t); o.stop(t + 0.2);
         } else if (type === 'burp') {
-          o.type = 'sawtooth'; o.frequency.setValueAtTime(95, t); o.frequency.linearRampToValueAtTime(65, t + 0.3);
+          o.type = 'sawtooth'; o.frequency.setValueAtTime(95, t); o.frequency.linearRampToValueAtTime(60, t + 0.3);
           g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.3);
           o.start(t); o.stop(t + 0.3);
         } else {
-          o.type = 'sine'; o.frequency.setValueAtTime(340, t); o.frequency.exponentialRampToValueAtTime(620, t + 0.12);
-          g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.12);
+          o.type = 'sine'; o.frequency.setValueAtTime(340, t); o.frequency.exponentialRampToValueAtTime(640, t + 0.12);
+          g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.12);
           o.start(t); o.stop(t + 0.12);
         }
       } catch (e) {}
     }
 
-    function setTool(t) {
-      tool = t;
-      ['grab', 'knife', 'tape'].forEach(id => {
-        const el = document.getElementById('tool-' + id);
-        if (el) {
-          el.classList.toggle('active', id === t);
-          el.classList.toggle('alt', id !== t);
-        }
+    function setMode(m) {
+      mode = m;
+      ['grab', 'knife', 'tape'].forEach(k => {
+        const el = document.getElementById('b-' + k);
+        if (el) el.classList.toggle('active', k === m);
       });
+      sfx('pop');
     }
-    function cycleApe() { apeIdx = (apeIdx + 1) % APES.length; sfx('pop'); }
-    function cycleFill() { fillIdx = (fillIdx + 1) % FILLS.length; sfx('pop'); }
-    function toggleSlow() { slowMo = !slowMo; document.getElementById('btn-slow').classList.toggle('active', slowMo); }
+    function swapApe() { apeIdx = (apeIdx + 1) % APES.length; sfx('pop'); }
+    function swapFill() { fillIdx = (fillIdx + 1) % FILLS.length; sfx('pop'); }
 
-    function spawnBurst(x, y) {
-      const f = FILLS[fillIdx];
-      for (let i = 0; i < 24; i++) {
-        particles.push({
-          x, y, vx: (Math.random() - 0.5) * 14, vy: (Math.random() - 0.7) * 14,
-          r: 5 + Math.random() * 7, col: i % 2 === 0 ? f.c1 : f.c2, life: 1
+    function spawnChunks() {
+      const f = FILLS[fillIdx].col;
+      for (let i = 0; i < 18; i++) {
+        chunks.push({
+          p: [pos[0], pos[1], pos[2]],
+          v: [(Math.random() - 0.5) * 4, Math.random() * 4 + 1, (Math.random() - 0.5) * 4],
+          c: f, life: 1.5
         });
       }
     }
 
-    function doCheesePull() {
+    function doPull() {
       if (ripped) return;
-      ripped = true; taped = false;
-      hands[0].grab = false; hands[1].grab = false;
-      halves = { lx: -45, ly: 20, lrot: -0.35, rx: 45, ry: 20, rrot: 0.35, hx: 15, hy: 65, hrot: 0.5 };
-      spawnBurst(ape.x, ape.y);
+      ripped = true; taped = false; stretch = 0.75;
+      spawnChunks();
       sfx('rip');
     }
-
     function doPunch() {
+      vel = [(Math.random() - 0.5) * 3.5, 5.0, -6.2];
       sfx('punch');
-      ape.vx = (Math.random() - 0.5) * 18;
-      ape.vy = -21;
-      ape.vrot = (Math.random() - 0.5) * 0.28;
     }
-
     function doPump() {
       if (ripped) return;
-      inflation += 0.22;
-      sfx('pop');
-      if (inflation >= 1.95) doCheesePull();
+      scaleBody += 0.18; sfx('pop');
+      if (scaleBody >= 1.85) doPull();
     }
-
     function doFeed() {
       if (ripped) return;
-      belly += 0.24;
-      sfx('burp');
-      burps.push({ x: ape.x, y: ape.y - 75, life: 1 });
-      if (belly >= 1.95) doCheesePull();
+      bellyScale += 0.22; sfx('burp');
+      if (bellyScale >= 1.85) doPull();
     }
-
+    function doSqueeze() {
+      if (ripped) return;
+      headScale += 0.25; headRed = Math.min(1, headRed + 0.35); sfx('pop');
+      if (headScale >= 1.9) doPull();
+    }
     function resetAll() {
-      ripped = false; taped = false; inflation = 1; belly = 1;
-      ape = { x: 450, y: 285, vx: 0, vy: 0, rot: 0, vrot: 0 };
-      halves = { lx: 0, ly: 0, lrot: 0, rx: 0, ry: 0, rrot: 0, hx: 0, hy: 0, hrot: 0 };
+      ripped = false; taped = false; stretch = 0;
+      scaleBody = 1; bellyScale = 1; headScale = 1; headRed = 0;
+      pos = [0, 1.15, -1.35]; vel = [0, 0, 0]; spin = 0; chunks = [];
       sfx('pop');
     }
 
-    let activePtr = -1;
-    canvas.addEventListener('pointerdown', e => {
-      const rect = canvas.getBoundingClientRect();
-      const px = (e.clientX - rect.left) * (900 / rect.width);
-      const py = (e.clientY - rect.top) * (540 / rect.height);
-      const d0 = Math.hypot(px - hands[0].x, py - hands[0].y);
-      const d1 = Math.hypot(px - hands[1].x, py - hands[1].y);
-      activePtr = d0 < d1 ? 0 : 1;
-      hands[activePtr].x = px; hands[activePtr].y = py;
-      if (tool === 'grab') hands[activePtr].grab = true;
-      if (tool === 'knife' && Math.hypot(px - ape.x, py - ape.y) < 120) doCheesePull();
-      if (tool === 'tape' && ripped) { taped = true; ripped = false; sfx('pop'); }
-    });
-    canvas.addEventListener('pointermove', e => {
-      if (activePtr < 0) return;
-      const rect = canvas.getBoundingClientRect();
-      hands[activePtr].x = (e.clientX - rect.left) * (900 / rect.width);
-      hands[activePtr].y = (e.clientY - rect.top) * (540 / rect.height);
-    });
-    window.addEventListener('pointerup', () => {
-      if (activePtr >= 0) {
-        if (hands[activePtr].grab && !ripped) {
-          ape.vx = (hands[activePtr].x - hands[activePtr].px) * 1.05;
-          ape.vy = (hands[activePtr].y - hands[activePtr].py) * 1.05;
+    // 3D Lit WebGL Shaders
+    const vs = `attribute vec3 p, n; uniform mat4 m, v, pr; varying vec3 vN;
+      void main() { vN = mat3(m) * n; gl_Position = pr * v * m * vec4(p, 1.0); }`;
+    const fs = `precision mediump float; uniform vec3 col; varying vec3 vN;
+      void main() {
+        vec3 N = normalize(vN);
+        float d = max(dot(N, normalize(vec3(0.35, 0.85, 0.5))), 0.0) * 0.55 + 0.45;
+        gl_FragColor = vec4(col * d, 1.0);
+      }`;
+    const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(prog); gl.useProgram(prog);
+
+    const pLoc = gl.getAttribLocation(prog, 'p'), nLoc = gl.getAttribLocation(prog, 'n');
+    const uM = gl.getUniformLocation(prog, 'm'), uV = gl.getUniformLocation(prog, 'v'), uPr = gl.getUniformLocation(prog, 'pr'), uCol = gl.getUniformLocation(prog, 'col');
+
+    function makeMesh(posA, normA, idxA) {
+      const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(posA), gl.STATIC_DRAW);
+      const nb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, nb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(normA), gl.STATIC_DRAW);
+      const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idxA), gl.STATIC_DRAW);
+      return { vb, nb, ib, count: idxA.length };
+    }
+
+    function buildSphere(latB, lonB) {
+      const P = [], N = [], I = [];
+      for (let lat = 0; lat <= latB; lat++) {
+        const th = lat * Math.PI / latB, sT = Math.sin(th), cT = Math.cos(th);
+        for (let lon = 0; lon <= lonB; lon++) {
+          const ph = lon * 2 * Math.PI / lonB;
+          const x = Math.cos(ph) * sT, y = cT, z = Math.sin(ph) * sT;
+          P.push(x * 0.5, y * 0.5, z * 0.5); N.push(x, y, z);
         }
-        hands[activePtr].grab = false;
-        activePtr = -1;
       }
-    });
-
-    const off = document.createElement('canvas');
-    off.width = 900; off.height = 540;
-    const g = off.getContext('2d');
-
-    function draw2DVRArena() {
-      const ch = APES[apeIdx], fl = FILLS[fillIdx];
-      const W = 900, H = 540;
-
-      // 1. 3D Perspective VR Room Walls & Floor
-      g.fillStyle = '#1e293b'; g.fillRect(0, 0, W, H);
-      g.fillStyle = '#334155'; g.fillRect(160, 60, 580, 310);
-      g.fillStyle = '#273449';
-      g.beginPath(); g.moveTo(0, 0); g.lineTo(160, 60); g.lineTo(160, 370); g.lineTo(0, 470); g.fill();
-      g.beginPath(); g.moveTo(W, 0); g.lineTo(740, 60); g.lineTo(740, 370); g.lineTo(W, 470); g.fill();
-      g.fillStyle = '#22c55e';
-      g.beginPath(); g.moveTo(0, 470); g.lineTo(160, 370); g.lineTo(740, 370); g.lineTo(W, 470); g.lineTo(W, H); g.lineTo(0, H); g.fill();
-
-      // 2. VR MIRROR ON LEFT WALL (Showing your GIANT Ape Avatar!)
-      g.save();
-      g.beginPath(); g.moveTo(24, 75); g.lineTo(140, 105); g.lineTo(140, 355); g.lineTo(24, 410); g.closePath();
-      g.fillStyle = '#bae6fd'; g.fill();
-      g.lineWidth = 6; g.strokeStyle = '#0f172a'; g.stroke();
-      g.clip();
-      // Giant Player Reflection
-      g.fillStyle = ch.fur;
-      g.beginPath(); g.arc(82, 185, 42, 0, Math.PI * 2); g.fill();
-      g.fillRect(42, 225, 80, 125);
-      // Giant Reflection Hands
-      g.beginPath(); g.arc(40 + (hands[0].x / W) * 40, 170 + (hands[0].y / H) * 110, 20, 0, Math.PI * 2); g.fill();
-      g.beginPath(); g.arc(86 + (hands[1].x / W) * 40, 170 + (hands[1].y / H) * 110, 20, 0, Math.PI * 2); g.fill();
-      g.restore();
-
-      g.fillStyle = 'rgba(15,23,42,0.75)'; g.fillRect(340, 75, 220, 30);
-      g.fillStyle = '#4ade80'; g.font = 'bold 15px system-ui'; g.textAlign = 'center';
-      g.fillText(`${ch.name} • ${fl.name} Filling`, 450, 95);
-
-      // 3. TARGET APE CHARACTER IN CENTER
-      const bothGrab = hands[0].grab && hands[1].grab && !ripped;
-      const stretch = bothGrab ? Math.max(0, Math.hypot(hands[0].x - hands[1].x, hands[0].y - hands[1].y) - 90) * 0.35 : 0;
-      if (stretch > 55) doCheesePull();
-
-      g.save();
-      g.translate(ape.x, ape.y);
-      g.rotate(ape.rot);
-      g.scale(inflation * 0.92, inflation * 0.92);
-
-      // Left Half + Long Gorilla Arm
-      g.save();
-      g.translate(halves.lx - stretch * 0.5, halves.ly);
-      g.rotate(halves.lrot);
-      g.strokeStyle = ch.fur; g.lineWidth = 24; g.lineCap = 'round';
-      g.beginPath(); g.moveTo(-36, -20); g.quadraticCurveTo(-82, 25, -72, 85); g.stroke();
-      g.fillStyle = ch.skin; g.beginPath(); g.arc(-72, 88, 15, 0, Math.PI * 2); g.fill();
-      g.fillStyle = ch.fur;
-      g.beginPath(); g.roundRect(-48 * belly, -45, 48 * belly, 95, [22, 0, 0, 22]); g.fill();
-      g.fillStyle = ch.skin;
-      g.beginPath(); g.roundRect(-34 * belly, -25, 34 * belly, 62, [14, 0, 0, 14]); g.fill();
-      if (ripped || stretch > 4) {
-        g.fillStyle = fl.c1; g.fillRect(-6, -40, 8, 85);
+      for (let lat = 0; lat < latB; lat++) {
+        for (let lon = 0; lon < lonB; lon++) {
+          const a = lat * (lonB + 1) + lon, b = a + lonB + 1;
+          I.push(a, b, a + 1, b, b + 1, a + 1);
+        }
       }
-      g.restore();
+      return makeMesh(P, N, I);
+    }
 
-      // Right Half + Long Gorilla Arm
-      g.save();
-      g.translate(halves.rx + stretch * 0.5, halves.ry);
-      g.rotate(halves.rrot);
-      g.strokeStyle = ch.fur; g.lineWidth = 24; g.lineCap = 'round';
-      g.beginPath(); g.moveTo(36, -20); g.quadraticCurveTo(82, 25, 72, 85); g.stroke();
-      g.fillStyle = ch.skin; g.beginPath(); g.arc(72, 88, 15, 0, Math.PI * 2); g.fill();
-      g.fillStyle = ch.fur;
-      g.beginPath(); g.roundRect(0, -45, 48 * belly, 95, [0, 22, 22, 0]); g.fill();
-      g.fillStyle = ch.skin;
-      g.beginPath(); g.roundRect(0, -25, 34 * belly, 62, [0, 14, 14, 0]); g.fill();
-      if (ripped || stretch > 4) {
-        g.fillStyle = fl.c1; g.fillRect(-2, -40, 8, 85);
+    function buildBox() {
+      const F = [
+        { n:[0,0,1], v:[[-.5,-.5,.5],[.5,-.5,.5],[.5,.5,.5],[-.5,.5,.5]] },
+        { n:[0,0,-1], v:[[.5,-.5,-.5],[-.5,-.5,-.5],[-.5,.5,-.5],[.5,.5,-.5]] },
+        { n:[0,1,0], v:[[-.5,.5,.5],[.5,.5,.5],[.5,.5,-.5],[-.5,.5,-.5]] },
+        { n:[0,-1,0], v:[[-.5,-.5,-.5],[.5,-.5,-.5],[.5,-.5,.5],[-.5,-.5,.5]] },
+        { n:[1,0,0], v:[[-.5,-.5,-.5],[-.5,-.5,.5],[-.5,.5,.5],[-.5,.5,-.5]] },
+        { n:[-1,0,0], v:[[.5,-.5,.5],[.5,-.5,-.5],[.5,.5,-.5],[.5,.5,.5]] }
+      ];
+      const P = [], N = [], I = [];
+      F.forEach((f, i) => {
+        f.v.forEach(v => { P.push(...v); N.push(...f.n); });
+        const o = i * 4; I.push(o, o+1, o+2, o, o+2, o+3);
+      });
+      return makeMesh(P, N, I);
+    }
+
+    const sphere = buildSphere(16, 20);
+    const box = buildBox();
+
+    function draw(mesh, x, y, z, sx, sy, sz, rz, col) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vb); gl.enableVertexAttribArray(pLoc); gl.vertexAttribPointer(pLoc, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.nb); gl.enableVertexAttribArray(nLoc); gl.vertexAttribPointer(nLoc, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.ib);
+      const c = Math.cos(rz), s = Math.sin(rz);
+      gl.uniform3f(uCol, col[0], col[1], col[2]);
+      gl.uniformMatrix4fv(uM, false, new Float32Array([
+        c*sx, s*sx, 0, 0,
+       -s*sy, c*sy, 0, 0,
+        0,    0,   sz, 0,
+        x,    y,    z, 1
+      ]));
+      gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+    }
+
+    // Draw a 3D Gorilla Tag Arm Segment connecting Shoulder -> Hand
+    function drawLimb(p1, p2, thick, col) {
+      const steps = 6;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const x = p1[0] + (p2[0] - p1[0]) * t;
+        const y = p1[1] + (p2[1] - p1[1]) * t - Math.sin(t * Math.PI) * 0.06;
+        const z = p1[2] + (p2[2] - p1[2]) * t;
+        draw(sphere, x, y, z, thick, thick, thick, 0, col);
       }
-      g.restore();
+    }
 
-      if (!ripped && stretch > 4) {
-        g.fillStyle = fl.c1;
-        g.fillRect(-stretch * 0.5, -36, stretch, 76);
+    function renderScene(viewMat, projMat, hands, headPos) {
+      gl.uniformMatrix4fv(uV, false, viewMat);
+      gl.uniformMatrix4fv(uPr, false, projMat);
+
+      const ape = APES[apeIdx];
+      const fillCol = FILLS[fillIdx].col;
+      const dark = [0.06, 0.09, 0.14];
+
+      // 1. 360° VR ARENA ROOM (Floor, Walls, Ceiling Trim)
+      draw(box, 0, -0.05, -1.5, 14, 0.1, 14, 0, [0.22, 0.78, 0.42]); // Green Floor
+      draw(box, 0, 2.3, -4.8, 14, 4.6, 0.2, 0, [0.18, 0.23, 0.33]);   // Back Wall
+      draw(box, -4.8, 2.3, -1, 0.2, 4.6, 14, 0, [0.22, 0.28, 0.39]);  // Left Wall
+      draw(box, 4.8, 2.3, -1, 0.2, 4.6, 14, 0, [0.22, 0.28, 0.39]);   // Right Wall
+      draw(box, 0, 2.3, 4.8, 14, 4.6, 0.2, 0, [0.18, 0.23, 0.33]);    // Behind Wall
+
+      // 2. LIVE 3D VR MIRROR ON LEFT WALL (Shows your Giant Ape Avatar!)
+      draw(box, -4.65, 1.55, -1.35, 0.08, 2.5, 2.5, 0, [0.05, 0.08, 0.14]);
+      draw(box, -4.60, 1.55, -1.35, 0.04, 2.3, 2.3, 0, [0.72, 0.88, 0.98]);
+      const hyM = headPos ? headPos[1] : 1.55;
+      const hzM = headPos ? headPos[2] - 1.35 : -1.35;
+      draw(sphere, -4.40, hyM, hzM, 0.56, 0.56, 0.56, 0, ape.fur);
+      draw(sphere, -4.18, hyM - 0.04, hzM, 0.34, 0.28, 0.38, 0, ape.skin);
+      draw(sphere, -4.40, hyM - 0.65, hzM, 0.68, 0.82, 0.52, 0, ape.fur);
+      hands.forEach(h => draw(sphere, -4.25, h[1], h[2] - 1.35, 0.26, 0.26, 0.26, 0, ape.fur));
+
+      // 3. FLOATING 3D INTERACTIVE VR SPHERES ON YOUR RIGHT (Touch with Hand!)
+      draw(sphere, 0.82, 1.55, -0.95, 0.20, 0.20, 0.20, 0, [0.13, 0.85, 0.37]); // Green = Reset
+      draw(sphere, 0.82, 1.30, -0.95, 0.20, 0.20, 0.20, 0, [0.22, 0.74, 0.97]); // Blue = Swap Ape
+      draw(sphere, 0.82, 1.05, -0.95, 0.20, 0.20, 0.20, 0, [0.98, 0.82, 0.08]); // Yellow = Cheese Pull
+      draw(sphere, 0.82, 0.80, -0.95, 0.20, 0.20, 0.20, 0, [0.94, 0.27, 0.27]); // Red = Punch
+      draw(sphere, 1.08, 1.42, -0.95, 0.18, 0.18, 0.18, 0, mode === 'knife' ? [1,1,1] : [0.6,0.65,0.7]); // Silver = Knife
+      draw(sphere, 1.08, 1.18, -0.95, 0.18, 0.18, 0.18, 0, mode === 'tape' ? [1,1,1] : [0.85,0.85,0.8]); // Tape
+
+      // 4. TARGET 3D APE CHARACTER (Gilla / Monkrot / Gorilla Tag / Lethal Ape)
+      const ax = pos[0], ay = pos[1], az = pos[2];
+      const sep = ripped ? 0.68 : (0.25 * scaleBody * bellyScale + stretch * 0.52);
+      const drop = ripped ? -0.45 : 0;
+      const tilt = ripped ? 0.42 : stretch * 0.16;
+      const bw = 0.62 * scaleBody * bellyScale;
+      const bh = 1.12 * scaleBody;
+
+      // Left & Right Sculpted Torso Halves + Gray Belly
+      draw(sphere, ax - sep, ay + drop, az, bw, bh, bw, tilt, ape.fur);
+      draw(sphere, ax + sep, ay + drop, az, bw, bh, bw, -tilt, ape.fur);
+      draw(sphere, ax - sep + 0.05, ay - 0.03 + drop, az + 0.22 * scaleBody, bw * 0.72, bh * 0.74, 0.28, tilt, ape.skin);
+      draw(sphere, ax + sep - 0.05, ay - 0.03 + drop, az + 0.22 * scaleBody, bw * 0.72, bh * 0.74, 0.28, -tilt, ape.skin);
+
+      // Angled Long Gorilla Tag Arms + Gray Hands
+      draw(sphere, ax - sep - 0.42 * scaleBody, ay - 0.08 + drop, az + 0.06, 0.28 * scaleBody, 1.24 * scaleBody, 0.28 * scaleBody, -0.28 - tilt, ape.fur);
+      draw(sphere, ax + sep + 0.42 * scaleBody, ay - 0.08 + drop, az + 0.06, 0.28 * scaleBody, 1.24 * scaleBody, 0.28 * scaleBody, 0.28 + tilt, ape.fur);
+      draw(sphere, ax - sep - 0.58 * scaleBody, ay - 0.66 + drop, az + 0.10, 0.28 * scaleBody, 0.28 * scaleBody, 0.28 * scaleBody, 0, ape.skin);
+      draw(sphere, ax + sep + 0.58 * scaleBody, ay - 0.66 + drop, az + 0.10, 0.28 * scaleBody, 0.28 * scaleBody, 0.28 * scaleBody, 0, ape.skin);
+
+      // Stretchy Gooey Filling Inside!
+      if (ripped || stretch > 0.03) {
+        if (ripped) {
+          draw(sphere, ax - sep + 0.22, ay + drop, az, 0.24, bh * 0.88, 0.52, tilt, fillCol);
+          draw(sphere, ax + sep - 0.22, ay + drop, az, 0.24, bh * 0.88, 0.52, -tilt, fillCol);
+        } else {
+          draw(sphere, ax, ay + drop, az, sep * 1.75, bh * 0.82, 0.46, 0, fillCol);
+        }
       }
 
+      // Tape Strips if Patched Back Together
       if (taped) {
-        g.fillStyle = '#e2e8f0';
-        g.fillRect(-18, -22, 36, 10);
-        g.fillRect(-18, 14, 36, 10);
+        draw(box, ax, ay + 0.12, az + 0.30, 0.34, 0.08, 0.04, 0.1, [0.9, 0.92, 0.95]);
+        draw(box, ax, ay - 0.14, az + 0.30, 0.34, 0.08, 0.04, -0.1, [0.9, 0.92, 0.95]);
       }
 
-      // Head & Face
-      g.save();
-      g.translate(halves.hx, -75 + halves.hy);
-      g.rotate(halves.hrot);
-      g.fillStyle = ch.fur;
-      g.beginPath(); g.arc(0, 0, 42, 0, Math.PI * 2); g.fill();
-      g.fillStyle = ch.skin;
-      g.beginPath(); g.ellipse(0, 6, 28, 23, 0, 0, Math.PI * 2); g.fill();
+      // Head & Face (Swell & Turn Red on Squeeze; Close Eyes & Blank Mouth on Rip - Still Okay!)
+      const hy = ripped ? (ay - 0.22) : (ay + 0.86 * scaleBody);
+      const hz = ripped ? (az + 0.36) : az;
+      const hs = scaleBody * headScale;
+      const headTilt = ripped ? -0.45 : spin;
+      const hCol = [
+        Math.min(1, ape.fur[0] + headRed * 0.85),
+        Math.max(0.1, ape.fur[1] * (1 - headRed * 0.7)),
+        Math.max(0.1, ape.fur[2] * (1 - headRed * 0.7))
+      ];
+      draw(sphere, ax, hy, hz, 0.78 * hs, 0.76 * hs, 0.74 * hs, headTilt, hCol);
+      draw(sphere, ax, hy - 0.05 * hs, hz + 0.26 * hs, 0.56 * hs, 0.46 * hs, 0.32 * hs, headTilt, ape.skin);
 
-      g.fillStyle = '#0f172a'; g.strokeStyle = '#0f172a'; g.lineWidth = 3.5;
-      if (ripped) {
-        g.beginPath(); g.moveTo(-17, -2); g.lineTo(-6, -2); g.moveTo(6, -2); g.lineTo(17, -2); g.stroke();
-        g.beginPath(); g.moveTo(-12, 14); g.lineTo(12, 14); g.stroke();
-      } else {
-        g.beginPath(); g.arc(-11, -3, 4.5, 0, Math.PI * 2); g.arc(11, -3, 4.5, 0, Math.PI * 2); g.fill();
-        g.beginPath(); g.arc(0, 9, 12, 0.1 * Math.PI, 0.9 * Math.PI); g.stroke();
-      }
-      g.restore();
-      g.restore();
+      // Eyes & Mouth
+      draw(sphere, ax - 0.14 * hs, hy + 0.08 * hs, hz + 0.39 * hs, 0.10 * hs, (ripped ? 0.025 : 0.10) * hs, 0.06 * hs, headTilt, dark);
+      draw(sphere, ax + 0.14 * hs, hy + 0.08 * hs, hz + 0.39 * hs, 0.10 * hs, (ripped ? 0.025 : 0.10) * hs, 0.06 * hs, headTilt, dark);
+      draw(box, ax, hy - 0.12 * hs, hz + 0.41 * hs, 0.24 * hs, 0.035 * hs, 0.04 * hs, headTilt, dark);
 
-      particles.forEach(p => {
-        g.fillStyle = p.col; g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill();
-      });
-      burps.forEach(b => {
-        g.fillStyle = '#bef264'; g.font = 'bold 20px system-ui'; g.fillText('💨 BURP!', b.x, b.y);
-      });
+      // Filling Chunks
+      chunks.forEach(ch => draw(sphere, ch.p[0], ch.p[1], ch.p[2], 0.12, 0.12, 0.12, 0, ch.c));
 
-      // 4. MASSIVE GIANT FIRST-PERSON PLAYER ARMS & HUGE FISTS!
-      hands.forEach((h, i) => {
-        const baseX = i === 0 ? 75 : 825;
-        const baseY = 585;
-        // Extra-Thick Giant Forearms
-        g.strokeStyle = ch.dark; g.lineWidth = 84; g.lineCap = 'round';
-        g.beginPath(); g.moveTo(baseX, baseY); g.quadraticCurveTo((baseX + h.x) * 0.5, h.y + 85, h.x, h.y); g.stroke();
-        g.strokeStyle = ch.fur; g.lineWidth = 68;
-        g.beginPath(); g.moveTo(baseX, baseY); g.quadraticCurveTo((baseX + h.x) * 0.5, h.y + 85, h.x, h.y); g.stroke();
-
-        // Giant Hand / Fist
-        const fistR = h.grab ? 38 : 44;
-        g.fillStyle = h.grab ? '#facc15' : ch.skin;
-        g.beginPath(); g.arc(h.x, h.y, fistR, 0, Math.PI * 2); g.fill();
-        g.lineWidth = 5; g.strokeStyle = '#0f172a'; g.stroke();
-
-        // Knuckle details on giant hands
-        g.fillStyle = 'rgba(15,23,42,0.22)';
-        g.beginPath(); g.arc(h.x - 12, h.y - 8, 6, 0, Math.PI * 2); g.arc(h.x + 12, h.y - 8, 6, 0, Math.PI * 2); g.fill();
-
-        if (tool === 'knife' && i === 1) {
-          g.fillStyle = '#e2e8f0'; g.beginPath(); g.moveTo(h.x, h.y - 16); g.lineTo(h.x - 65, h.y - 80); g.lineTo(h.x + 18, h.y - 36); g.fill();
+      // 5. YOUR GIANT FIRST-PERSON 3D GORILLA TAG ARMS & FISTS!
+      const hY = headPos ? headPos[1] : 1.55;
+      const hZ = headPos ? headPos[2] : 0;
+      const hX = headPos ? headPos[0] : 0;
+      hands.forEach((h, idx) => {
+        const side = idx === 0 ? -1 : 1;
+        const shoulder = [hX + side * 0.34, hY - 0.26, hZ + 0.08];
+        // Giant Thick 3D Gorilla Tag Arm from your Shoulder to your VR Hand!
+        drawLimb(shoulder, h, 0.24, ape.fur);
+        // Giant Fist
+        draw(sphere, h[0], h[1], h[2], 0.26, 0.26, 0.26, 0, ape.fur);
+        draw(sphere, h[0], h[1] - 0.03, h[2] - 0.04, 0.19, 0.19, 0.19, 0, ape.skin);
+        if (mode === 'knife' && idx === 1) {
+          draw(box, h[0], h[1] + 0.05, h[2] - 0.25, 0.04, 0.08, 0.38, 0, [0.9, 0.94, 0.98]);
         }
       });
-
-      g.strokeStyle = 'rgba(0,0,0,0.45)'; g.lineWidth = 24;
-      g.strokeRect(0, 0, W, H);
     }
 
-    function updateSim() {
-      const dt = slowMo ? 0.3 : 1.0;
-
-      if (!ripped && hands[0].grab && hands[1].grab) {
-        ape.x = (hands[0].x + hands[1].x) * 0.5;
-        ape.y = (hands[0].y + hands[1].y) * 0.5;
-        ape.vx = 0; ape.vy = 0;
-      } else if (!ripped && (hands[0].grab || hands[1].grab)) {
-        const h = hands[0].grab ? hands[0] : hands[1];
-        ape.x += (h.x - ape.x) * 0.35;
-        ape.y += (h.y - ape.y) * 0.35;
-        ape.vx = 0; ape.vy = 0;
-      } else {
-        const floorY = ripped ? 345 : 315;
-        if (ape.y < floorY || Math.abs(ape.vx) > 0.2 || Math.abs(ape.vy) > 0.2) {
-          ape.vy += 0.65 * dt;
-          ape.x += ape.vx * dt;
-          ape.y += ape.vy * dt;
-          ape.rot += ape.vrot * dt;
-
-          if (!ripped && (ape.y < 75 || ape.x < 170 || ape.x > 730)) {
-            doCheesePull();
-          }
-          if (ape.y >= floorY) {
-            ape.y = floorY; ape.vy = 0; ape.vx *= 0.7; ape.vrot = 0;
-          }
-        }
-      }
-
-      particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 0.5 * dt; p.life -= 0.025 * dt; });
-      particles = particles.filter(p => p.life > 0);
-      burps.forEach(b => { b.y -= 1.5 * dt; b.life -= 0.02 * dt; });
-      burps = burps.filter(b => b.life > 0);
-
-      hands.forEach(h => { h.px = h.x; h.py = h.y; });
-    }
-
+    // Flat Browser Preview
     let xrSession = null;
-    function browserLoop() {
-      if (!xrSession) {
-        updateSim();
-        draw2DVRArena();
-        canvas.width = window.innerWidth;
-        canvas.height = window.innerHeight;
-        ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
-      }
-      requestAnimationFrame(browserLoop);
+    function persp(fov, asp, n, f) {
+      const t = Math.tan(fov / 2);
+      return new Float32Array([1/(asp*t),0,0,0, 0,1/t,0,0, 0,0,(f+n)/(n-f),-1, 0,0,(2*f*n)/(n-f),0]);
     }
-    browserLoop();
+    const flatView = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,-1.42,0,1]);
 
+    function stepPhysics(dt) {
+      if (stretch > 0 && !ripped) stretch = Math.max(0, stretch - dt * 1.4);
+      const floorY = ripped ? 0.65 : 1.15 * scaleBody;
+      if (pos[1] > floorY || Math.hypot(...vel) > 0.02) {
+        vel[1] -= 9.8 * dt;
+        pos[0] += vel[0] * dt;
+        pos[1] += vel[1] * dt;
+        pos[2] += vel[2] * dt;
+        if (!ripped && (pos[1] > 3.3 || pos[2] < -4.2 || Math.abs(pos[0]) > 4.2)) doPull();
+        if (pos[1] <= floorY) { pos[1] = floorY; vel = [0, 0, 0]; }
+      }
+      chunks.forEach(c => {
+        c.p[0] += c.v[0] * dt; c.p[1] += c.v[1] * dt; c.p[2] += c.v[2] * dt;
+        c.v[1] -= 9.8 * dt; c.life -= dt;
+      });
+      chunks = chunks.filter(c => c.life > 0);
+    }
+
+    let lastT = performance.now();
+    function flatLoop(now) {
+      if (xrSession) return;
+      const dt = Math.min((now - lastT) / 1000, 0.05); lastT = now;
+      stepPhysics(dt);
+      canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.enable(gl.DEPTH_TEST);
+      gl.clearColor(0.53, 0.81, 0.92, 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      renderScene(flatView, persp(1.1, canvas.width / canvas.height, 0.05, 50), [[-0.45, 1.05, -0.65], [0.45, 1.05, -0.65]], [0, 1.55, 0]);
+      requestAnimationFrame(flatLoop);
+    }
+    requestAnimationFrame(flatLoop);
+
+    // Full 360° WebXR VR Session
     document.getElementById('vrBtn').onclick = async () => {
       if (!navigator.xr) return;
       try {
-        const glCanvas = document.createElement('canvas');
-        const gl = glCanvas.getContext('webgl', { xrCompatible: true });
         xrSession = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
         await gl.makeXRCompatible();
         xrSession.updateRenderState({ baseLayer: new XRWebGLLayer(xrSession, gl) });
         const refSpace = await xrSession.requestReferenceSpace('local-floor');
-        xrSession.addEventListener('end', () => { xrSession = null; });
+        xrSession.addEventListener('end', () => { xrSession = null; requestAnimationFrame(flatLoop); });
 
-        const vs = `attribute vec3 p; attribute vec2 uv; varying vec2 vUv; uniform mat4 v, pr;
-          void main(){ vUv = uv; gl_Position = pr * v * vec4(p, 1.0); }`;
-        const fs = `precision mediump float; uniform sampler2D tex; varying vec2 vUv;
-          void main(){ gl_FragColor = texture2D(tex, vUv); }`;
-        const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; };
-        const prog = gl.createProgram();
-        gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
-        gl.linkProgram(prog); gl.useProgram(prog);
+        let prevH = [[0,0,0],[0,0,0]], wasGrab = [false, false], cool = 0, xrT = performance.now();
 
-        const quad = new Float32Array([
-          -1.6, 0.45, -1.6,  0, 1,
-           1.6, 0.45, -1.6,  1, 1,
-           1.6, 2.35, -1.6,  1, 0,
-          -1.6, 2.35, -1.6,  0, 0
-        ]);
-        const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, quad, gl.STATIC_DRAW);
-        const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array([0,1,2, 0,2,3]), gl.STATIC_DRAW);
-        const pLoc = gl.getAttribLocation(prog, 'p'), uvLoc = gl.getAttribLocation(prog, 'uv');
-        gl.enableVertexAttribArray(pLoc); gl.vertexAttribPointer(pLoc, 3, gl.FLOAT, false, 20, 0);
-        gl.enableVertexAttribArray(uvLoc); gl.vertexAttribPointer(uvLoc, 2, gl.FLOAT, false, 20, 12);
-        const uV = gl.getUniformLocation(prog, 'v'), uPr = gl.getUniformLocation(prog, 'pr');
-
-        const tex = gl.createTexture();
-        gl.bindTexture(gl.TEXTURE_2D, tex);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-
-        const xrFrame = (t, frame) => {
-          xrSession.requestAnimationFrame(xrFrame);
+        const xrLoop = (t, frame) => {
+          xrSession.requestAnimationFrame(xrLoop);
+          const dt = Math.min((t - xrT) / 1000, 0.05); xrT = t;
           const pose = frame.getViewerPose(refSpace);
           if (!pose) return;
 
-          let cIdx = 0;
+          const layer = xrSession.renderState.baseLayer;
+          gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
+          gl.enable(gl.DEPTH_TEST);
+          gl.clearColor(0.53, 0.81, 0.92, 1.0);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+          if (cool > 0) cool--;
+          const hands = [], grabbing = [];
+          let idx = 0;
+
           for (const src of xrSession.inputSources) {
-            if (src.gripSpace && cIdx < 2) {
+            if (src.gripSpace) {
               const gp = frame.getPose(src.gripSpace, refSpace);
               if (gp) {
                 const p = gp.transform.position;
-                hands[cIdx].x = Math.max(40, Math.min(860, 450 + p.x * 650));
-                hands[cIdx].y = Math.max(40, Math.min(500, 540 - (p.y - 0.6) * 420));
+                hands.push([p.x, p.y, p.z]);
+
+                // Touch Floating VR Spheres on Your Right!
+                if (cool === 0) {
+                  if (Math.hypot(p.x - 0.82, p.y - 1.55, p.z + 0.95) < 0.22) { resetAll(); cool = 25; }
+                  else if (Math.hypot(p.x - 0.82, p.y - 1.30, p.z + 0.95) < 0.22) { swapApe(); cool = 25; }
+                  else if (Math.hypot(p.x - 0.82, p.y - 1.05, p.z + 0.95) < 0.22) { doPull(); cool = 25; }
+                  else if (Math.hypot(p.x - 0.82, p.y - 0.80, p.z + 0.95) < 0.22) { doPunch(); cool = 25; }
+                  else if (Math.hypot(p.x - 1.08, p.y - 1.42, p.z + 0.95) < 0.20) { setMode('knife'); cool = 25; }
+                  else if (Math.hypot(p.x - 1.08, p.y - 1.18, p.z + 0.95) < 0.20) { setMode('tape'); cool = 25; }
+                }
+
                 const b = src.gamepad ? src.gamepad.buttons : [];
                 const pressed = (b[0] && b[0].pressed) || (b[1] && b[1].pressed);
-                if (pressed && !hands[cIdx].grab && !ripped) {
-                  hands[cIdx].grab = true;
-                } else if (!pressed && hands[cIdx].grab) {
-                  if (!ripped) {
-                    ape.vx = (hands[cIdx].x - hands[cIdx].px) * 1.15;
-                    ape.vy = (hands[cIdx].y - hands[cIdx].py) * 1.15;
+                const dist = Math.hypot(p.x - pos[0], p.y - pos[1], p.z - pos[2]);
+
+                // Knife & Tape Direct Touch inside VR
+                if (mode === 'knife' && dist < 0.85 && !ripped) doPull();
+                if (mode === 'tape' && dist < 0.95 && ripped) { ripped = false; taped = true; stretch = 0; sfx('pop'); }
+
+                if (pressed && dist < 1.35 && !ripped) {
+                  grabbing.push({ p, idx });
+                  wasGrab[idx] = true;
+                } else {
+                  if (wasGrab[idx] && !ripped && prevH[idx]) {
+                    vel = [(p.x - prevH[idx][0]) * 38, (p.y - prevH[idx][1]) * 38, (p.z - prevH[idx][2]) * 38];
                   }
-                  hands[cIdx].grab = false;
+                  wasGrab[idx] = false;
                 }
-                if (b[3] && b[3].pressed) resetAll();
-                if (b[4] && b[4].pressed) doPunch();
-                cIdx++;
+                // Thumbstick / Face Buttons for Instant Reset & Pump inside VR
+                if (cool === 0 && b[3] && b[3].pressed) { resetAll(); cool = 20; }
+                if (cool === 0 && b[4] && b[4].pressed) { doPump(); cool = 15; }
+
+                prevH[idx] = [p.x, p.y, p.z];
+                idx++;
               }
             }
           }
 
-          updateSim();
-          draw2DVRArena();
+          if (!ripped && grabbing.length >= 2) {
+            pos[0] = (grabbing[0].p.x + grabbing[1].p.x) * 0.5;
+            pos[1] = (grabbing[0].p.y + grabbing[1].p.y) * 0.5;
+            pos[2] = (grabbing[0].p.z + grabbing[1].p.z) * 0.5;
+            vel = [0, 0, 0];
+            const d = Math.hypot(
+              grabbing[0].p.x - grabbing[1].p.x,
+              grabbing[0].p.y - grabbing[1].p.y,
+              grabbing[0].p.z - grabbing[1].p.z
+            );
+            stretch = Math.max(0, (d - 0.35) * 0.95);
+            if (d > 0.78) doPull();
+          } else if (!ripped && grabbing.length === 1) {
+            pos[0] += (grabbing[0].p.x - pos[0]) * 0.35;
+            pos[1] += (grabbing[0].p.y - pos[1]) * 0.35;
+            pos[2] += (grabbing[0].p.z - pos[2]) * 0.35;
+            vel = [0, 0, 0];
+          } else {
+            stepPhysics(dt);
+          }
 
-          const layer = xrSession.renderState.baseLayer;
-          gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
-          gl.clearColor(0.04, 0.06, 0.1, 1.0);
-          gl.clear(gl.COLOR_BUFFER_BIT);
-
-          gl.bindTexture(gl.TEXTURE_2D, tex);
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, off);
-
+          const hp = pose.transform.position;
           for (const view of pose.views) {
             const vp = layer.getViewport(view);
             gl.viewport(vp.x, vp.y, vp.width, vp.height);
-            gl.uniformMatrix4fv(uV, false, view.transform.inverse.matrix);
-            gl.uniformMatrix4fv(uPr, false, view.projectionMatrix);
-            gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+            renderScene(view.transform.inverse.matrix, view.projectionMatrix, hands, [hp.x, hp.y, hp.z]);
           }
         };
-        xrSession.requestAnimationFrame(xrFrame);
+        xrSession.requestAnimationFrame(xrLoop);
       } catch (e) {}
     };
   </script>
 </body>
 </html>
-?v=20
