@@ -3,87 +3,100 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Gilla VR</title>
+  <title>Gilla VR Revamped</title>
   <style>
     body { margin: 0; overflow: hidden; background: #87ceeb; font-family: sans-serif; color: #fff; text-align: center; }
     #bar { position: fixed; top: 12px; left: 12px; right: 12px; z-index: 20; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
     button { background: #22c55e; color: #052e16; border: none; padding: 12px 18px; border-radius: 10px; font-weight: 900; font-size: 16px; cursor: pointer; }
     button.alt { background: #1e293b; color: #fff; }
-    #log { position: fixed; bottom: 12px; left: 12px; right: 12px; background: rgba(0,0,0,0.75); padding: 8px; border-radius: 8px; font-size: 13px; z-index: 20; }
+    #log { position: fixed; bottom: 12px; left: 12px; right: 12px; background: rgba(0,0,0,0.8); padding: 8px; border-radius: 8px; font-size: 13px; z-index: 20; }
     canvas { display: block; width: 100vw; height: 100vh; }
   </style>
 </head>
 <body>
   <div id="bar">
     <button id="vrBtn">🥽 ENTER VR</button>
-    <button class="alt" onclick="ripped = true">🧀 Cheese Pull</button>
-    <button class="alt" onclick="ripped = false">🔄 Reset</button>
+    <button class="alt" onclick="triggerPull()">🧀 Cheese Pull</button>
+    <button class="alt" onclick="swapApe()">🎨 Swap Ape</button>
+    <button class="alt" onclick="resetApe()">🔄 Reset</button>
   </div>
-  <div id="log">Status: Page Loaded! Tap Cheese Pull or ENTER VR.</div>
+  <div id="log">Ready! In VR: Hold BOTH triggers/grips near Gilla & pull apart! Touch floating boxes on right to Reset/Swap.</div>
   <canvas id="c"></canvas>
 
   <script>
     const c = document.getElementById('c');
     const ctx = c.getContext('2d');
     const log = document.getElementById('log');
-    let ripped = false;
 
-    // Guaranteed 2D Canvas View so Gilla ALWAYS shows immediately
+    const APES = [
+      { name: 'Gilla', fur: [0.13, 0.77, 0.37], skin: [0.80, 0.84, 0.88], hexFur: '#22c55e', hexSkin: '#cbd5e1' },
+      { name: 'Monkrot', fur: [0.58, 0.20, 0.92], skin: [0.80, 0.84, 0.88], hexFur: '#9333ea', hexSkin: '#cbd5e1' },
+      { name: 'Gorilla Tag', fur: [0.15, 0.18, 0.24], skin: [0.60, 0.65, 0.72], hexFur: '#272f3d', hexSkin: '#94a3b8' },
+      { name: 'Lethal Ape', fur: [0.48, 0.22, 0.07], skin: [0.82, 0.80, 0.78], hexFur: '#78350f', hexSkin: '#d6d3d1' }
+    ];
+    let apeIdx = 0;
+    let ripped = false;
+    let stretchAmt = 0;
+
+    function triggerPull() { ripped = true; stretchAmt = 0.65; }
+    function resetApe() { ripped = false; stretchAmt = 0; }
+    function swapApe() { apeIdx = (apeIdx + 1) % APES.length; }
+
+    // 2D Preview Canvas (so you can also test right on screen)
     function draw2D() {
       c.width = window.innerWidth;
       c.height = window.innerHeight;
-      const cx = c.width / 2, cy = c.height / 2 + 20;
+      const cx = c.width / 2, cy = c.height / 2 + 25;
+      const ape = APES[apeIdx];
 
-      // Sky & Floor
       ctx.fillStyle = '#87ceeb'; ctx.fillRect(0, 0, c.width, c.height);
-      ctx.fillStyle = '#4ade80'; ctx.fillRect(0, cy + 90, c.width, c.height);
+      ctx.fillStyle = '#4ade80'; ctx.fillRect(0, cy + 110, c.width, c.height);
 
-      const sep = ripped ? 65 : 0;
-      const drop = ripped ? 45 : 0;
+      const sep = ripped ? 75 : stretchAmt * 90;
+      const drop = ripped ? 55 : 0;
 
-      // Left Half + Arm
-      ctx.fillStyle = '#22c55e';
-      ctx.fillRect(cx - 55 - sep, cy - 40 + drop, 55, 110);
-      ctx.fillRect(cx - 85 - sep, cy - 30 + drop, 28, 115);
-      // Right Half + Arm
-      ctx.fillRect(cx + sep, cy - 40 + drop, 55, 110);
-      ctx.fillRect(cx + 57 + sep, cy - 30 + drop, 28, 115);
+      // Big Chunky Shoulders, Torso & Long Gorilla Arms
+      ctx.fillStyle = ape.hexFur;
+      ctx.fillRect(cx - 72 - sep, cy - 55 + drop, 72, 135);
+      ctx.fillRect(cx + sep, cy - 55 + drop, 72, 135);
+      ctx.fillRect(cx - 115 - sep, cy - 45 + drop, 38, 150);
+      ctx.fillRect(cx + 77 + sep, cy - 45 + drop, 38, 150);
 
-      // Gray Belly
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(cx - 38 - sep, cy - 20 + drop, 38, 75);
-      ctx.fillRect(cx + sep, cy - 20 + drop, 38, 75);
+      // Gray Belly & Hands
+      ctx.fillStyle = ape.hexSkin;
+      ctx.fillRect(cx - 50 - sep, cy - 30 + drop, 50, 95);
+      ctx.fillRect(cx + sep, cy - 30 + drop, 50, 95);
+      ctx.fillRect(cx - 112 - sep, cy + 95 + drop, 32, 26);
+      ctx.fillRect(cx + 80 + sep, cy + 95 + drop, 32, 26);
 
-      // Yellow Cheese Inside when Pulled!
-      if (ripped) {
+      // Yellow Cheese Inside!
+      if (ripped || stretchAmt > 0.05) {
         ctx.fillStyle = '#facc15';
-        ctx.fillRect(cx - sep - 8, cy - 35 + drop, 12, 100);
-        ctx.fillRect(cx + sep - 4, cy - 35 + drop, 12, 100);
+        ctx.fillRect(cx - sep - 10, cy - 48 + drop, sep * 2 + 20, 120);
       }
 
-      // Head (Drops & Closes Eyes when Ripped - Still Okay!)
-      const hy = ripped ? cy + 55 : cy - 85;
-      ctx.fillStyle = '#22c55e';
-      ctx.beginPath(); ctx.arc(cx, hy, 45, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#cbd5e1';
-      ctx.beginPath(); ctx.arc(cx, hy + 5, 30, 0, Math.PI * 2); ctx.fill();
+      // Big Head & Face
+      const hy = ripped ? cy + 75 : cy - 110;
+      ctx.fillStyle = ape.hexFur;
+      ctx.beginPath(); ctx.arc(cx, hy, 58, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = ape.hexSkin;
+      ctx.beginPath(); ctx.arc(cx, hy + 8, 38, 0, Math.PI * 2); ctx.fill();
 
       ctx.fillStyle = '#0f172a';
       if (ripped) {
-        ctx.fillRect(cx - 16, hy - 2, 10, 3);
-        ctx.fillRect(cx + 6, hy - 2, 10, 3);
-        ctx.fillRect(cx - 12, hy + 14, 24, 3);
+        ctx.fillRect(cx - 22, hy - 2, 14, 4);
+        ctx.fillRect(cx + 8, hy - 2, 14, 4);
+        ctx.fillRect(cx - 16, hy + 18, 32, 4);
       } else {
-        ctx.beginPath(); ctx.arc(cx - 11, hy - 2, 4, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(cx + 11, hy - 2, 4, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(cx, hy + 10, 12, 0, Math.PI); ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx - 15, hy - 2, 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx + 15, hy - 2, 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx, hy + 14, 15, 0, Math.PI); ctx.stroke();
       }
-
       requestAnimationFrame(draw2D);
     }
     draw2D();
 
-    // Real WebXR VR Mode Button
+    // Full WebXR VR Engine
     document.getElementById('vrBtn').onclick = async () => {
       if (!navigator.xr) { log.textContent = 'WebXR not available in this tab.'; return; }
       try {
@@ -93,7 +106,7 @@
         await gl.makeXRCompatible();
         session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl) });
         const refSpace = await session.requestReferenceSpace('local-floor');
-        log.textContent = 'Inside VR! Pull both triggers to Cheese Pull!';
+        log.textContent = 'In VR! Hold BOTH triggers/grips & pull hands apart to Cheese Pull!';
 
         const vs = `attribute vec3 p; uniform mat4 m, v, pr; void main(){ gl_Position = pr * v * m * vec4(p, 1.0); }`;
         const fs = `precision mediump float; uniform vec3 col; void main(){ gl_FragColor = vec4(col, 1.0); }`;
@@ -110,11 +123,14 @@
         const pLoc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(pLoc); gl.vertexAttribPointer(pLoc, 3, gl.FLOAT, false, 0, 0);
         const uM = gl.getUniformLocation(prog, 'm'), uV = gl.getUniformLocation(prog, 'v'), uPr = gl.getUniformLocation(prog, 'pr'), uCol = gl.getUniformLocation(prog, 'col');
 
-        const box = (x, y, z, sx, sy, sz, r, g, b) => {
-          gl.uniform3f(uCol, r, g, b);
+        const box = (x, y, z, sx, sy, sz, cArr) => {
+          gl.uniform3f(uCol, cArr[0], cArr[1], cArr[2]);
           gl.uniformMatrix4fv(uM, false, new Float32Array([sx,0,0,0, 0,sy,0,0, 0,0,sz,0, x,y,z,1]));
           gl.drawElements(gl.TRIANGLES, 36, gl.UNSIGNED_SHORT, 0);
         };
+
+        let apePos = [0, 1.15, -1.35];
+        let btnCooldown = 0;
 
         const frameLoop = (t, frame) => {
           session.requestAnimationFrame(frameLoop);
@@ -126,20 +142,69 @@
           gl.clearColor(0.53, 0.81, 0.92, 1.0);
           gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-          const hands = [], grabbing = [];
+          const hands = [];
+          const grabbing = [];
+          if (btnCooldown > 0) btnCooldown--;
+
           for (const src of session.inputSources) {
             if (src.gripSpace) {
               const gp = frame.getPose(src.gripSpace, refSpace);
               if (gp) {
                 const p = gp.transform.position;
                 hands.push([p.x, p.y, p.z]);
-                if (src.gamepad && src.gamepad.buttons[0] && src.gamepad.buttons[0].pressed) grabbing.push(p);
+
+                // Touch Floating Reset Button (Green Box on Right: x=0.85, y=1.15, z=-1.1)
+                if (btnCooldown === 0 && Math.hypot(p.x - 0.85, p.y - 1.15, p.z + 1.1) < 0.25) {
+                  resetApe();
+                  apePos = [0, 1.15, -1.35];
+                  btnCooldown = 30;
+                }
+                // Touch Floating Swap Ape Button (Blue Box on Right: x=0.85, y=1.5, z=-1.1)
+                if (btnCooldown === 0 && Math.hypot(p.x - 0.85, p.y - 1.5, p.z + 1.1) < 0.25) {
+                  swapApe();
+                  btnCooldown = 30;
+                }
+
+                // Check Trigger OR Grip Button
+                const b = src.gamepad ? src.gamepad.buttons : [];
+                const pressed = (b[0] && b[0].pressed) || (b[1] && b[1].pressed);
+                const distToApe = Math.hypot(p.x - apePos[0], p.y - apePos[1], p.z - apePos[2]);
+                if (pressed && distToApe < 1.35) {
+                  grabbing.push(p);
+                }
               }
             }
           }
-          if (!ripped && grabbing.length >= 2 && Math.hypot(grabbing[0].x - grabbing[1].x, grabbing[0].y - grabbing[1].y, grabbing[0].z - grabbing[1].z) > 0.8) {
-            ripped = true;
+
+          // Smooth Two-Handed Stretch & Cheese Pull Logic!
+          if (!ripped && grabbing.length >= 2) {
+            apePos[0] = (grabbing[0].x + grabbing[1].x) * 0.5;
+            apePos[1] = (grabbing[0].y + grabbing[1].y) * 0.5;
+            apePos[2] = (grabbing[0].z + grabbing[1].z) * 0.5;
+            const handDist = Math.hypot(
+              grabbing[0].x - grabbing[1].x,
+              grabbing[0].y - grabbing[1].y,
+              grabbing[0].z - grabbing[1].z
+            );
+            stretchAmt = Math.max(0, (handDist - 0.35) * 0.9);
+            if (handDist > 0.78) {
+              triggerPull();
+            }
+          } else if (!ripped && grabbing.length === 1) {
+            // Single-Hand Carry
+            apePos[0] += (grabbing[0].x - apePos[0]) * 0.35;
+            apePos[1] += (grabbing[0].y - apePos[1]) * 0.35;
+            apePos[2] += (grabbing[0].z - apePos[2]) * 0.35;
+            stretchAmt *= 0.85;
+          } else {
+            stretchAmt *= 0.85;
           }
+
+          const ape = APES[apeIdx];
+          const cheeseCol = [0.98, 0.82, 0.08];
+          const darkCol = [0.06, 0.09, 0.14];
+          const floorCol = [0.25, 0.82, 0.45];
+          const wallCol = [0.20, 0.25, 0.35];
 
           for (const view of pose.views) {
             const vp = layer.getViewport(view);
@@ -147,16 +212,60 @@
             gl.uniformMatrix4fv(uV, false, view.transform.inverse.matrix);
             gl.uniformMatrix4fv(uPr, false, view.projectionMatrix);
 
-            box(0, 0, -2, 10, 0.1, 10, 0.25, 0.82, 0.45);
-            const sep = ripped ? 0.55 : 0.21, drop = ripped ? -0.35 : 0;
-            box(-sep, 1.0 + drop, -1.6, 0.4, 0.85, 0.45, 0.13, 0.77, 0.37);
-            box( sep, 1.0 + drop, -1.6, 0.4, 0.85, 0.45, 0.13, 0.77, 0.37);
-            if (ripped) {
-              box(-sep + 0.18, 1.0 + drop, -1.6, 0.08, 0.8, 0.4, 0.98, 0.8, 0.08);
-              box( sep - 0.18, 1.0 + drop, -1.6, 0.08, 0.8, 0.4, 0.98, 0.8, 0.08);
+            // Arena Floor & Walls
+            box(0, 0, -2, 12, 0.1, 12, floorCol);
+            box(0, 2.2, -4.5, 12, 4.4, 0.2, wallCol);
+
+            // Floating 3D VR Buttons on Right (Touch with Hand!)
+            box(0.85, 1.15, -1.1, 0.24, 0.24, 0.24, [0.13, 0.85, 0.37]); // Green = Reset
+            box(0.85, 1.50, -1.1, 0.24, 0.24, 0.24, [0.22, 0.74, 0.97]); // Blue = Swap Ape
+
+            // BIGGER REVAMPED APE MODEL
+            const ax = apePos[0], ay = apePos[1], az = apePos[2];
+            const sep = ripped ? 0.68 : (0.28 + stretchAmt * 0.55);
+            const drop = ripped ? -0.45 : 0;
+
+            // Left & Right Chunky Torso Halves
+            box(ax - sep, ay + drop, az, 0.54, 1.05, 0.58, ape.fur);
+            box(ax + sep, ay + drop, az, 0.54, 1.05, 0.58, ape.fur);
+
+            // Gray Belly Patches
+            box(ax - sep + 0.04, ay - 0.03 + drop, az + 0.28, 0.38, 0.75, 0.06, ape.skin);
+            box(ax + sep - 0.04, ay - 0.03 + drop, az + 0.28, 0.38, 0.75, 0.06, ape.skin);
+
+            // Long Muscular Gorilla Arms + Gray Hands
+            box(ax - sep - 0.40, ay - 0.08 + drop, az + 0.06, 0.24, 1.15, 0.24, ape.fur);
+            box(ax + sep + 0.40, ay - 0.08 + drop, az + 0.06, 0.24, 1.15, 0.24, ape.fur);
+            box(ax - sep - 0.40, ay - 0.68 + drop, az + 0.08, 0.22, 0.20, 0.22, ape.skin);
+            box(ax + sep + 0.40, ay - 0.68 + drop, az + 0.08, 0.22, 0.20, 0.22, ape.skin);
+
+            // Stretchy Yellow Cheese Interior!
+            if (ripped || stretchAmt > 0.04) {
+              const cheeseWidth = ripped ? 0.14 : (sep * 1.6);
+              if (ripped) {
+                box(ax - sep + 0.24, ay + drop, az, 0.12, 0.98, 0.52, cheeseCol);
+                box(ax + sep - 0.24, ay + drop, az, 0.12, 0.98, 0.52, cheeseCol);
+              } else {
+                box(ax, ay + drop, az, cheeseWidth, 0.92, 0.48, cheeseCol);
+              }
             }
-            box(0, ripped ? 0.8 : 1.72, ripped ? -1.3 : -1.6, 0.55, 0.55, 0.55, 0.13, 0.77, 0.37);
-            hands.forEach(h => box(h[0], h[1], h[2], 0.14, 0.14, 0.14, 0.13, 0.77, 0.37));
+
+            // Big Head, Gray Muzzle, Eyes & Mouth
+            const hy = ripped ? (ay - 0.22) : (ay + 0.88);
+            const hz = ripped ? (az + 0.38) : az;
+            box(ax, hy, hz, 0.72, 0.70, 0.68, ape.fur);
+            box(ax, hy - 0.05, hz + 0.30, 0.52, 0.44, 0.16, ape.skin);
+
+            // Eyes & Mouth (Closes eyes & blank mouth when ripped - still okay!)
+            box(ax - 0.13, hy + 0.08, hz + 0.39, 0.09, ripped ? 0.025 : 0.08, 0.03, darkCol);
+            box(ax + 0.13, hy + 0.08, hz + 0.39, 0.09, ripped ? 0.025 : 0.08, 0.03, darkCol);
+            box(ax, hy - 0.12, hz + 0.39, 0.24, 0.035, 0.03, darkCol);
+
+            // Player's VR Controller Hands (Highlight yellow when grabbing!)
+            hands.forEach((h, idx) => {
+              const isGrab = grabbing.length > idx;
+              box(h[0], h[1], h[2], 0.16, 0.16, 0.16, isGrab ? cheeseCol : ape.fur);
+            });
           }
         };
         session.requestAnimationFrame(frameLoop);
