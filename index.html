@@ -1,319 +1,190 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gilla VR Cheese Pull</title>
-  <script src="https://jsdelivr.net"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gilla VR</title>
   <style>
-    body { margin: 0; overflow: hidden; font-family: system-ui, sans-serif; background: #1e293b; }
-    #hud {
-      position: fixed; top: 16px; left: 16px; z-index: 9999;
-      background: rgba(15, 23, 42, 0.92); color: #fff;
-      padding: 16px; border-radius: 14px; max-width: 340px;
-      border: 2px solid #4ade80;
+    body { margin: 0; overflow: hidden; background: #87ceeb; font-family: sans-serif; color: #fff; }
+    #ui {
+      position: fixed; top: 14px; left: 14px; z-index: 10;
+      background: rgba(15, 23, 42, 0.88); padding: 14px; border-radius: 12px;
+      border: 2px solid #4ade80; max-width: 300px;
     }
-    #hud h1 { margin: 0 0 8px; font-size: 18px; color: #4ade80; }
-    #hud p { margin: 6px 0; font-size: 13px; line-height: 1.4; color: #e2e8f0; }
-    #vr-enter-btn {
-      display: block; width: 100%; margin: 12px 0; padding: 14px;
-      background: #22c55e; color: #052e16; border: none; border-radius: 10px;
-      font-size: 18px; font-weight: 900; cursor: pointer; text-align: center;
+    button {
+      background: #22c55e; color: #052e16; border: none; padding: 12px 18px;
+      border-radius: 10px; font-weight: 900; font-size: 16px; cursor: pointer; margin: 4px 2px;
     }
-    .btn-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-    button.sm {
-      background: #334155; color: #f8fafc; border: none; padding: 8px 10px;
-      border-radius: 8px; font-weight: 700; font-size: 12px; cursor: pointer;
-    }
+    button.alt { background: #334155; color: #fff; font-size: 14px; padding: 10px 14px; }
+    canvas { display: block; width: 100vw; height: 100vh; }
   </style>
 </head>
 <body>
-
-  <div id="hud">
-    <h1>🦍 Gilla VR Cheese Pull</h1>
-    <button id="vr-enter-btn" onclick="enterVRMode()">🥽 ENTER VR</button>
-    <p id="status-txt">Loading 3D Arena...</p>
-    <div class="btn-row">
-      <button class="sm" onclick="window.triggerCheesePull()">🧀 Cheese Pull</button>
-      <button class="sm" onclick="window.punchGilla()">🥊 Punch</button>
-      <button class="sm" onclick="window.cycleCharacter()">🎨 Swap Ape</button>
-      <button class="sm" onclick="window.resetGilla()">🔄 Reset</button>
-    </div>
+  <div id="ui">
+    <h2 style="margin:0 0 6px;color:#4ade80">🦍 Gilla VR</h2>
+    <p id="msg" style="margin:0 0 10px;font-size:13px">Ready! Pull both triggers or tap Cheese Pull.</p>
+    <button id="vrBtn">🥽 ENTER VR</button><br>
+    <button class="alt" onclick="ripped=true">🧀 Cheese Pull</button>
+    <button class="alt" onclick="ripped=false">🔄 Reset</button>
   </div>
-
-  <a-scene id="scene" vr-mode-ui="enabled: true" background="color: #87CEEB">
-    <a-light type="ambient" color="#ffffff" intensity="0.75"></a-light>
-    <a-light type="directional" position="3 6 4" intensity="0.85"></a-light>
-
-    <!-- Arena Floor & Walls -->
-    <a-plane position="0 0 0" rotation="-90 0 0" width="14" height="14" color="#4ade80"></a-plane>
-    <a-box position="0 2.5 -6" width="14" height="5" depth="0.3" color="#334155"></a-box>
-    <a-box position="-6 2.5 0" rotation="0 90 0" width="14" height="5" depth="0.3" color="#475569"></a-box>
-    <a-box position="6 2.5 0" rotation="0 -90 0" width="14" height="5" depth="0.3" color="#475569"></a-box>
-
-    <!-- VR Mirror -->
-    <a-entity position="-5.8 1.6 -1.5" rotation="0 90 0">
-      <a-box width="2.4" height="2.4" depth="0.08" color="#0f172a"></a-box>
-      <a-plane position="0 0 0.05" width="2.2" height="2.2" color="#bae6fd" opacity="0.85"></a-plane>
-      <a-text value="VR MIRROR" position="0 1.32 0.05" align="center" color="#ffffff" width="4"></a-text>
-      <a-entity position="0 -0.2 0.15" scale="0.45 0.45 0.45">
-        <a-sphere id="mirror-head" position="0 0.9 0" radius="0.45" color="#22c55e"></a-sphere>
-        <a-sphere position="0 0.85 0.35" radius="0.28" color="#cbd5e1"></a-sphere>
-        <a-box id="mirror-body" position="0 0.1 0" width="0.8" height="0.9" depth="0.55" color="#22c55e"></a-box>
-        <a-sphere id="mirror-lhand" position="-0.65 0.3 0.3" radius="0.18" color="#22c55e"></a-sphere>
-        <a-sphere id="mirror-rhand" position="0.65 0.3 0.3" radius="0.18" color="#22c55e"></a-sphere>
-      </a-entity>
-    </a-entity>
-
-    <!-- 3D Arena Buttons -->
-    <a-entity position="1.6 1.3 -2.0" rotation="0 -25 0">
-      <a-box id="vr-btn-pull" class="interactive" position="0 0.45 0" width="0.8" height="0.25" depth="0.1" color="#facc15">
-        <a-text value="CHEESE PULL" position="0 0 0.06" align="center" color="#000" width="2.2"></a-text>
-      </a-box>
-      <a-box id="vr-btn-char" class="interactive" position="0 0.15 0" width="0.8" height="0.25" depth="0.1" color="#38bdf8">
-        <a-text value="SWAP APE" position="0 0 0.06" align="center" color="#000" width="2.2"></a-text>
-      </a-box>
-      <a-box id="vr-btn-reset" class="interactive" position="0 -0.15 0" width="0.8" height="0.25" depth="0.1" color="#22c55e">
-        <a-text value="RESET" position="0 0 0.06" align="center" color="#000" width="2.2"></a-text>
-      </a-box>
-    </a-entity>
-
-    <!-- Target Ape Character -->
-    <a-entity id="gilla-root" position="0 1.2 -1.6">
-      <a-entity id="gilla-left">
-        <a-box id="torso-l" position="-0.22 0 0" width="0.44" height="0.95" depth="0.55" color="#22c55e"></a-box>
-        <a-box id="belly-l" position="-0.18 -0.02 0.28" width="0.34" height="0.65" depth="0.05" color="#cbd5e1"></a-box>
-        <a-box id="cheese-l" position="-0.02 0 0" width="0.06" height="0.88" depth="0.48" color="#facc15" visible="false"></a-box>
-        <a-cylinder id="arm-l" position="-0.62 -0.1 0.1" rotation="0 0 -15" radius="0.13" height="1.05" color="#22c55e"></a-cylinder>
-        <a-sphere id="hand-l" position="-0.75 -0.58 0.15" radius="0.17" color="#cbd5e1"></a-sphere>
-      </a-entity>
-
-      <a-entity id="gilla-right">
-        <a-box id="torso-r" position="0.22 0 0" width="0.44" height="0.95" depth="0.55" color="#22c55e"></a-box>
-        <a-box id="belly-r" position="0.18 -0.02 0.28" width="0.34" height="0.65" depth="0.05" color="#cbd5e1"></a-box>
-        <a-box id="cheese-r" position="0.02 0 0" width="0.06" height="0.88" depth="0.48" color="#facc15" visible="false"></a-box>
-        <a-cylinder id="arm-r" position="0.62 -0.1 0.1" rotation="0 0 15" radius="0.13" height="1.05" color="#22c55e"></a-cylinder>
-        <a-sphere id="hand-r" position="0.75 -0.58 0.15" radius="0.17" color="#cbd5e1"></a-sphere>
-      </a-entity>
-
-      <a-box id="cheese-bridge" position="0 0 0" width="0.01" height="0.82" depth="0.44" color="#fde047" visible="false"></a-box>
-
-      <a-entity id="gilla-head" position="0 0.78 0">
-        <a-sphere id="head-mesh" radius="0.42" color="#22c55e"></a-sphere>
-        <a-sphere position="0 -0.04 0.3" radius="0.27" color="#cbd5e1"></a-sphere>
-        <a-entity id="face-happy">
-          <a-sphere position="-0.11 0.06 0.53" radius="0.045" color="#0f172a"></a-sphere>
-          <a-sphere position="0.11 0.06 0.53" radius="0.045" color="#0f172a"></a-sphere>
-          <a-torus position="0 -0.06 0.52" radius="0.09" radius-tubular="0.018" arc="180" rotation="0 0 180" color="#0f172a"></a-torus>
-        </a-entity>
-        <a-entity id="face-blank" visible="false">
-          <a-box position="-0.11 0.06 0.54" width="0.1" height="0.022" depth="0.02" color="#0f172a"></a-box>
-          <a-box position="0.11 0.06 0.54" width="0.1" height="0.022" depth="0.02" color="#0f172a"></a-box>
-          <a-box position="0 -0.08 0.54" width="0.16" height="0.022" depth="0.02" color="#0f172a"></a-box>
-        </a-entity>
-      </a-entity>
-    </a-entity>
-
-    <!-- Player Rig & VR Controllers -->
-    <a-entity id="rig" position="0 0 0">
-      <a-camera id="player-cam" position="0 1.6 0">
-        <a-cursor raycaster="objects: .interactive" fuse="false" color="#facc15"></a-cursor>
-      </a-camera>
-      <a-entity id="left-ctrl" oculus-touch-controls="hand: left" hand-controls="hand: left" vr-hand="side: left">
-        <a-sphere id="player-lhand-mesh" radius="0.09" color="#22c55e"></a-sphere>
-      </a-entity>
-      <a-entity id="right-ctrl" oculus-touch-controls="hand: right" hand-controls="hand: right" vr-hand="side: right">
-        <a-sphere id="player-rhand-mesh" radius="0.09" color="#22c55e"></a-sphere>
-      </a-entity>
-    </a-entity>
-  </a-scene>
+  <canvas id="c"></canvas>
 
   <script>
-    const statusTxt = document.getElementById('status-txt');
-    const sceneEl = document.getElementById('scene');
+    const canvas = document.getElementById('c');
+    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+    const msg = document.getElementById('msg');
+    const vrBtn = document.getElementById('vrBtn');
+    let ripped = false, xrSession = null, xrRefSpace = null;
 
-    window.addEventListener('load', () => {
-      if (typeof AFRAME === 'undefined') {
-        statusTxt.textContent = '3D Engine blocked—check internet or reload.';
-      } else {
-        statusTxt.textContent = 'Ready! Click ENTER VR above or use triggers to grab Gilla.';
-      }
-    });
+    if (!gl) { msg.textContent = 'WebGL disabled in browser settings.'; }
 
-    function enterVRMode() {
-      if (sceneEl && sceneEl.enterVR) {
-        sceneEl.enterVR().catch(err => {
-          statusTxt.textContent = 'VR Error: ' + err.message;
-        });
-      }
+    const vs = `attribute vec3 p; uniform mat4 m, v, pr; void main(){ gl_Position = pr * v * m * vec4(p, 1.0); }`;
+    const fs = `precision mediump float; uniform vec3 col; void main(){ gl_FragColor = vec4(col, 1.0); }`;
+    function sh(t, s) { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; }
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(prog);
+    gl.useProgram(prog);
+
+    const vtx = new Float32Array([
+      -0.5,-0.5, 0.5,  0.5,-0.5, 0.5,  0.5, 0.5, 0.5, -0.5, 0.5, 0.5,
+      -0.5,-0.5,-0.5, -0.5, 0.5,-0.5,  0.5, 0.5,-0.5,  0.5,-0.5,-0.5
+    ]);
+    const idx = new Uint16Array([
+      0,1,2, 0,2,3,  4,5,6, 4,6,7,  3,2,6, 3,6,5,
+      0,4,7, 0,7,1,  1,7,6, 1,6,2,  0,3,5, 0,5,4
+    ]);
+    const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, vtx, gl.STATIC_DRAW);
+    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+    const pLoc = gl.getAttribLocation(prog, 'p');
+    gl.enableVertexAttribArray(pLoc);
+    gl.vertexAttribPointer(pLoc, 3, gl.FLOAT, false, 0, 0);
+
+    const uM = gl.getUniformLocation(prog, 'm');
+    const uV = gl.getUniformLocation(prog, 'v');
+    const uPr = gl.getUniformLocation(prog, 'pr');
+    const uCol = gl.getUniformLocation(prog, 'col');
+
+    function box(x, y, z, sx, sy, sz, r, g, b) {
+      gl.uniform3f(uCol, r, g, b);
+      gl.uniformMatrix4fv(uM, false, new Float32Array([
+        sx,0,0,0, 0,sy,0,0, 0,0,sz,0, x,y,z,1
+      ]));
+      gl.drawElements(gl.TRIANGLES, 36, gl.UNSIGNED_SHORT, 0);
     }
 
-    const CHARACTERS = [
-      { name: 'Gilla', fur: '#22c55e', skin: '#cbd5e1' },
-      { name: 'Monkrot', fur: '#9333ea', skin: '#cbd5e1' },
-      { name: 'Gorilla Tag', fur: '#1e293b', skin: '#94a3b8' },
-      { name: 'Lethal Ape', fur: '#78350f', skin: '#d6d3d1' }
-    ];
+    function drawScene(viewMat, projMat, hands) {
+      gl.uniformMatrix4fv(uV, false, viewMat);
+      gl.uniformMatrix4fv(uPr, false, projMat);
 
-    let charIdx = 0;
-    let isRipped = false;
-    let grabState = { left: false, right: false };
+      // Green Floor & Back Wall
+      box(0, 0.0, -2.5, 10, 0.1, 10, 0.25, 0.82, 0.45);
+      box(0, 2.0, -5.0, 10, 4.0, 0.2, 0.2, 0.25, 0.35);
 
-    function applyCharacterColors() {
-      const c = CHARACTERS[charIdx];
-      ['torso-l', 'torso-r', 'arm-l', 'arm-r', 'head-mesh', 'mirror-head', 'mirror-body', 'mirror-lhand', 'mirror-rhand', 'player-lhand-mesh', 'player-rhand-mesh'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.setAttribute('color', c.fur);
-      });
-      ['belly-l', 'belly-r', 'hand-l', 'hand-r'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.setAttribute('color', c.skin);
-      });
+      const sep = ripped ? 0.55 : 0.21;
+      const drop = ripped ? -0.35 : 0.0;
+
+      // Left & Right Green Torso Halves + Gray Belly + Arms
+      box(-sep, 1.05 + drop, -2.0, 0.4, 0.85, 0.45, 0.13, 0.77, 0.37);
+      box( sep, 1.05 + drop, -2.0, 0.4, 0.85, 0.45, 0.13, 0.77, 0.37);
+      box(-sep + 0.03, 1.05 + drop, -1.76, 0.28, 0.6, 0.04, 0.8, 0.84, 0.88);
+      box( sep - 0.03, 1.05 + drop, -1.76, 0.28, 0.6, 0.04, 0.8, 0.84, 0.88);
+      box(-sep - 0.32, 0.95 + drop, -1.95, 0.18, 0.9, 0.18, 0.13, 0.77, 0.37);
+      box( sep + 0.32, 0.95 + drop, -1.95, 0.18, 0.9, 0.18, 0.13, 0.77, 0.37);
+
+      // Yellow Cheese Inside when Pulled!
+      if (ripped) {
+        box(-sep + 0.18, 1.05 + drop, -2.0, 0.08, 0.8, 0.4, 0.98, 0.8, 0.08);
+        box( sep - 0.18, 1.05 + drop, -2.0, 0.08, 0.8, 0.4, 0.98, 0.8, 0.08);
+      }
+
+      // Gilla Head, Gray Face, Eyes & Smile
+      const hy = ripped ? 0.85 : 1.78;
+      const hz = ripped ? -1.65 : -2.0;
+      box(0, hy, hz, 0.58, 0.58, 0.58, 0.13, 0.77, 0.37);
+      box(0, hy - 0.04, hz + 0.25, 0.42, 0.36, 0.15, 0.8, 0.84, 0.88);
+      box(-0.1, hy + 0.05, hz + 0.33, 0.06, ripped ? 0.02 : 0.06, 0.02, 0.05, 0.05, 0.1);
+      box( 0.1, hy + 0.05, hz + 0.33, 0.06, ripped ? 0.02 : 0.06, 0.02, 0.05, 0.05, 0.1);
+      box(0, hy - 0.1, hz + 0.33, 0.18, 0.03, 0.02, 0.05, 0.05, 0.1);
+
+      // Live VR Controller Hands
+      hands.forEach(h => box(h[0], h[1], h[2], 0.14, 0.14, 0.14, 0.13, 0.77, 0.37));
     }
 
-    window.cycleCharacter = function() {
-      charIdx = (charIdx + 1) % CHARACTERS.length;
-      applyCharacterColors();
-    };
+    function persp(fov, asp, n, f) {
+      const t = Math.tan(fov / 2);
+      return new Float32Array([1/(asp*t),0,0,0, 0,1/t,0,0, 0,0,(f+n)/(n-f),-1, 0,0,(2*f*n)/(n-f),0]);
+    }
+    const flatView = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,-1.35,0,1]);
 
-    window.triggerCheesePull = function() {
-      if (isRipped) return;
-      isRipped = true;
-      grabState.left = false;
-      grabState.right = false;
+    function renderFlat() {
+      if (xrSession) return;
+      canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.enable(gl.DEPTH_TEST);
+      gl.clearColor(0.53, 0.81, 0.92, 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      drawScene(flatView, persp(1.1, canvas.width / canvas.height, 0.05, 50), []);
+      requestAnimationFrame(renderFlat);
+    }
+    if (gl) renderFlat();
 
-      document.getElementById('cheese-l').setAttribute('visible', 'true');
-      document.getElementById('cheese-r').setAttribute('visible', 'true');
-      document.getElementById('face-happy').setAttribute('visible', 'false');
-      document.getElementById('face-blank').setAttribute('visible', 'true');
+    vrBtn.onclick = async () => {
+      if (!navigator.xr) { msg.textContent = 'WebXR not supported here.'; return; }
+      try {
+        xrSession = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
+        await gl.makeXRCompatible();
+        xrSession.updateRenderState({ baseLayer: new XRWebGLLayer(xrSession, gl) });
+        xrRefSpace = await xrSession.requestReferenceSpace('local-floor');
+        xrSession.addEventListener('end', () => { xrSession = null; renderFlat(); });
 
-      document.getElementById('gilla-left').setAttribute('position', '-0.55 -0.35 0.1');
-      document.getElementById('gilla-left').setAttribute('rotation', '10 15 35');
-      document.getElementById('gilla-right').setAttribute('position', '0.55 -0.35 -0.1');
-      document.getElementById('gilla-right').setAttribute('rotation', '-10 -15 -35');
-      document.getElementById('gilla-head').setAttribute('position', '0.1 0.15 0.45');
-      document.getElementById('gilla-head').setAttribute('rotation', '25 18 -40');
-      document.getElementById('cheese-bridge').setAttribute('visible', 'false');
-    };
+        function onXRFrame(t, frame) {
+          xrSession.requestAnimationFrame(onXRFrame);
+          const pose = frame.getViewerPose(xrRefSpace);
+          if (!pose) return;
 
-    window.punchGilla = function() {
-      const root = document.getElementById('gilla-root');
-      root.setAttribute('position', '0 2.4 -3.2');
-      setTimeout(() => { if (!isRipped) root.setAttribute('position', '0 1.2 -1.6'); }, 700);
-    };
+          const layer = xrSession.renderState.baseLayer;
+          gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
+          gl.enable(gl.DEPTH_TEST);
+          gl.clearColor(0.53, 0.81, 0.92, 1.0);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-    window.resetGilla = function() {
-      isRipped = false;
-      grabState.left = false;
-      grabState.right = false;
-
-      const root = document.getElementById('gilla-root');
-      root.setAttribute('position', '0 1.2 -1.6');
-      root.setAttribute('rotation', '0 0 0');
-      document.getElementById('gilla-left').setAttribute('position', '0 0 0');
-      document.getElementById('gilla-left').setAttribute('rotation', '0 0 0');
-      document.getElementById('gilla-right').setAttribute('position', '0 0 0');
-      document.getElementById('gilla-right').setAttribute('rotation', '0 0 0');
-      document.getElementById('gilla-head').setAttribute('position', '0 0.78 0');
-      document.getElementById('gilla-head').setAttribute('rotation', '0 0 0');
-
-      document.getElementById('cheese-l').setAttribute('visible', 'false');
-      document.getElementById('cheese-r').setAttribute('visible', 'false');
-      document.getElementById('cheese-bridge').setAttribute('visible', 'false');
-      document.getElementById('face-happy').setAttribute('visible', 'true');
-      document.getElementById('face-blank').setAttribute('visible', 'false');
-    };
-
-    if (typeof AFRAME !== 'undefined') {
-      const velocity = new THREE.Vector3(0, 0, 0);
-      const prevLeftPos = new THREE.Vector3();
-      const prevRightPos = new THREE.Vector3();
-
-      AFRAME.registerComponent('vr-hand', {
-        schema: { side: { type: 'string' } },
-        init: function () {
-          const side = this.data.side;
-          this.el.addEventListener('triggerdown', () => this.tryGrab(side));
-          this.el.addEventListener('gripdown', () => this.tryGrab(side));
-          this.el.addEventListener('triggerup', () => this.releaseGrab(side));
-          this.el.addEventListener('gripup', () => this.releaseGrab(side));
-        },
-        tryGrab: function (side) {
-          if (isRipped) return;
-          const handPos = new THREE.Vector3();
-          this.el.object3D.getWorldPosition(handPos);
-          const gillaPos = new THREE.Vector3();
-          document.getElementById('gilla-root').object3D.getWorldPosition(gillaPos);
-          if (handPos.distanceTo(gillaPos) < 1.2) grabState[side] = true;
-        },
-        releaseGrab: function (side) {
-          if (grabState[side]) {
-            grabState[side] = false;
-            const handPos = new THREE.Vector3();
-            this.el.object3D.getWorldPosition(handPos);
-            const prev = side === 'left' ? prevLeftPos : prevRightPos;
-            velocity.subVectors(handPos, prev).multiplyScalar(35);
-          }
-        }
-      });
-
-      AFRAME.registerComponent('game-loop', {
-        tick: function (time, delta) {
-          const dt = Math.min(delta / 1000, 0.05);
-          const root = document.getElementById('gilla-root');
-          const lCtrl = document.getElementById('left-ctrl');
-          const rCtrl = document.getElementById('right-ctrl');
-          const lPos = new THREE.Vector3();
-          const rPos = new THREE.Vector3();
-          if (lCtrl) lCtrl.object3D.getWorldPosition(lPos);
-          if (rCtrl) rCtrl.object3D.getWorldPosition(rPos);
-
-          const mL = document.getElementById('mirror-lhand');
-          const mR = document.getElementById('mirror-rhand');
-          if (mL && lCtrl) mL.setAttribute('position', `${lPos.x * 1.4} ${lPos.y - 0.9} ${-lPos.z}`);
-          if (mR && rCtrl) mR.setAttribute('position', `${rPos.x * 1.4} ${rPos.y - 0.9} ${-rPos.z}`);
-
-          if (!isRipped && grabState.left && grabState.right) {
-            const dist = lPos.distanceTo(rPos);
-            const mid = new THREE.Vector3().addVectors(lPos, rPos).multiplyScalar(0.5);
-            root.object3D.position.copy(mid);
-            const stretch = Math.max(0, dist - 0.45);
-            document.getElementById('gilla-left').setAttribute('position', `${-stretch * 0.5} 0 0`);
-            document.getElementById('gilla-right').setAttribute('position', `${stretch * 0.5} 0 0`);
-            const bridge = document.getElementById('cheese-bridge');
-            if (stretch > 0.05) {
-              bridge.setAttribute('visible', 'true');
-              bridge.setAttribute('width', stretch);
-            }
-            if (dist > 1.15) window.triggerCheesePull();
-          } else if (!isRipped && (grabState.left || grabState.right)) {
-            const activePos = grabState.left ? lPos : rPos;
-            root.object3D.position.lerp(activePos, 0.35);
-            velocity.set(0, 0, 0);
-          } else {
-            const pos = root.object3D.position;
-            const floorY = isRipped ? 0.55 : 1.05;
-            if (pos.y > floorY || velocity.lengthSq() > 0.01) {
-              velocity.y -= 9.8 * dt;
-              pos.addScaledVector(velocity, dt);
-              if (!isRipped && (pos.y > 3.6 || pos.z < -5.3 || Math.abs(pos.x) > 5.3)) {
-                window.triggerCheesePull();
-              }
-              if (pos.y <= floorY) {
-                pos.y = floorY;
-                velocity.set(0, 0, 0);
+          const hands = [];
+          let grabbingHands = [];
+          for (const src of xrSession.inputSources) {
+            if (src.gripSpace) {
+              const gPose = frame.getPose(src.gripSpace, xrRefSpace);
+              if (gPose) {
+                const p = gPose.transform.position;
+                hands.push([p.x, p.y, p.z]);
+                const triggerPressed = src.gamepad && src.gamepad.buttons[0] && src.gamepad.buttons[0].pressed;
+                if (triggerPressed && Math.hypot(p.x, p.y - 1.1, p.z + 2.0) < 1.2) {
+                  grabbingHands.push(p);
+                }
               }
             }
           }
-          prevLeftPos.copy(lPos);
-          prevRightPos.copy(rPos);
-        }
-      });
+          if (!ripped && grabbingHands.length >= 2) {
+            const d = Math.hypot(
+              grabbingHands[0].x - grabbingHands[1].x,
+              grabbingHands[0].y - grabbingHands[1].y,
+              grabbingHands[0].z - grabbingHands[1].z
+            );
+            if (d > 0.85) ripped = true;
+          }
 
-      sceneEl.setAttribute('game-loop', '');
-      document.getElementById('vr-btn-pull').addEventListener('click', window.triggerCheesePull);
-      document.getElementById('vr-btn-char').addEventListener('click', window.cycleCharacter);
-      document.getElementById('vr-btn-reset').addEventListener('click', window.resetGilla);
-    }
+          for (const view of pose.views) {
+            const vp = layer.getViewport(view);
+            gl.viewport(vp.x, vp.y, vp.width, vp.height);
+            drawScene(view.transform.inverse.matrix, view.projectionMatrix, hands);
+          }
+        }
+        xrSession.requestAnimationFrame(onXRFrame);
+      } catch (e) {
+        msg.textContent = 'VR Error: ' + e.message;
+      }
+    };
   </script>
 </body>
+</html>
