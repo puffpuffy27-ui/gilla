@@ -1,277 +1,477 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Gilla VR Revamped</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gilla 2D VR Arena - Giant Player</title>
   <style>
-    body { margin: 0; overflow: hidden; background: #87ceeb; font-family: sans-serif; color: #fff; text-align: center; }
-    #bar { position: fixed; top: 12px; left: 12px; right: 12px; z-index: 20; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-    button { background: #22c55e; color: #052e16; border: none; padding: 12px 18px; border-radius: 10px; font-weight: 900; font-size: 16px; cursor: pointer; }
-    button.alt { background: #1e293b; color: #fff; }
-    #log { position: fixed; bottom: 12px; left: 12px; right: 12px; background: rgba(0,0,0,0.8); padding: 8px; border-radius: 8px; font-size: 13px; z-index: 20; }
-    canvas { display: block; width: 100vw; height: 100vh; }
+    * { box-sizing: border-box; user-select: none; }
+    body { margin: 0; overflow: hidden; background: #090d16; font-family: system-ui, sans-serif; color: #fff; }
+    #top-bar {
+      position: fixed; top: 8px; left: 8px; right: 8px; z-index: 30;
+      display: flex; gap: 5px; flex-wrap: wrap; justify-content: center;
+    }
+    button {
+      background: #22c55e; color: #052e16; border: none; padding: 6px 10px;
+      border-radius: 8px; font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    button.active { background: #22c55e; color: #052e16; border: 1px solid #4ade80; }
+    button.alt { background: #1e293b; color: #f8fafc; border: 1px solid #475569; }
+    button.vr { background: #22c55e; color: #052e16; font-size: 14px; padding: 7px 14px; }
+    canvas#game { display: block; width: 100vw; height: 100vh; touch-action: none; }
   </style>
 </head>
 <body>
-  <div id="bar">
-    <button id="vrBtn">🥽 ENTER VR</button>
-    <button class="alt" onclick="triggerPull()">🧀 Cheese Pull</button>
-    <button class="alt" onclick="swapApe()">🎨 Swap Ape</button>
-    <button class="alt" onclick="resetApe()">🔄 Reset</button>
+  <div id="top-bar">
+    <button id="vrBtn" class="vr">🥽 ENTER VR</button>
+    <button id="tool-grab" class="active" onclick="setTool('grab')">✊ Grab</button>
+    <button class="alt" onclick="doPunch()">🥊 Punch</button>
+    <button id="tool-knife" class="alt" onclick="setTool('knife')">🔪 Knife</button>
+    <button id="tool-tape" class="alt" onclick="setTool('tape')">🩹 Tape</button>
+    <button class="alt" onclick="doPump()">🎈 Pump</button>
+    <button class="alt" onclick="doFeed()">🍌 Feed</button>
+    <button class="alt" onclick="doCheesePull()">🧀 Pull</button>
+    <button class="alt" onclick="cycleApe()">🦍 Ape</button>
+    <button class="alt" onclick="cycleFill()">🍰 Fill</button>
+    <button id="btn-slow" class="alt" onclick="toggleSlow()">🐢 Slow</button>
+    <button class="alt" onclick="resetAll()">🔄 Reset</button>
   </div>
-  <div id="log">Ready! In VR: Hold BOTH triggers/grips near Gilla & pull apart! Touch floating boxes on right to Reset/Swap.</div>
-  <canvas id="c"></canvas>
+
+  <canvas id="game"></canvas>
 
   <script>
-    const c = document.getElementById('c');
-    const ctx = c.getContext('2d');
-    const log = document.getElementById('log');
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
 
     const APES = [
-      { name: 'Gilla', fur: [0.13, 0.77, 0.37], skin: [0.80, 0.84, 0.88], hexFur: '#22c55e', hexSkin: '#cbd5e1' },
-      { name: 'Monkrot', fur: [0.58, 0.20, 0.92], skin: [0.80, 0.84, 0.88], hexFur: '#9333ea', hexSkin: '#cbd5e1' },
-      { name: 'Gorilla Tag', fur: [0.15, 0.18, 0.24], skin: [0.60, 0.65, 0.72], hexFur: '#272f3d', hexSkin: '#94a3b8' },
-      { name: 'Lethal Ape', fur: [0.48, 0.22, 0.07], skin: [0.82, 0.80, 0.78], hexFur: '#78350f', hexSkin: '#d6d3d1' }
+      { name: 'Gilla', fur: '#22c55e', dark: '#15803d', skin: '#cbd5e1' },
+      { name: 'Monkrot', fur: '#9333ea', dark: '#6b21a8', skin: '#cbd5e1' },
+      { name: 'Gorilla Tag', fur: '#272f3d', dark: '#111827', skin: '#94a3b8' },
+      { name: 'Lethal Ape', fur: '#78350f', dark: '#451a03', skin: '#d6d3d1' }
     ];
-    let apeIdx = 0;
-    let ripped = false;
-    let stretchAmt = 0;
+    const FILLS = [
+      { name: 'Cheese', c1: '#facc15', c2: '#eab308' },
+      { name: 'Cake', c1: '#f472b6', c2: '#fef08a' },
+      { name: 'Watermelon', c1: '#fb7185', c2: '#4ade80' },
+      { name: 'Confetti', c1: '#38bdf8', c2: '#facc15' }
+    ];
 
-    function triggerPull() { ripped = true; stretchAmt = 0.65; }
-    function resetApe() { ripped = false; stretchAmt = 0; }
-    function swapApe() { apeIdx = (apeIdx + 1) % APES.length; }
+    let apeIdx = 0, fillIdx = 0, tool = 'grab', slowMo = false;
+    let ripped = false, inflation = 1, belly = 1, taped = false;
+    let ape = { x: 450, y: 285, vx: 0, vy: 0, rot: 0, vrot: 0 };
+    let halves = { lx: 0, ly: 0, lrot: 0, rx: 0, ry: 0, rrot: 0, hx: 0, hy: 0, hrot: 0 };
+    let hands = [
+      { x: 245, y: 375, px: 245, py: 375, grab: false },
+      { x: 655, y: 375, px: 655, py: 375, grab: false }
+    ];
+    let particles = [], burps = [];
 
-    // 2D Preview Canvas (so you can also test right on screen)
-    function draw2D() {
-      c.width = window.innerWidth;
-      c.height = window.innerHeight;
-      const cx = c.width / 2, cy = c.height / 2 + 25;
-      const ape = APES[apeIdx];
-
-      ctx.fillStyle = '#87ceeb'; ctx.fillRect(0, 0, c.width, c.height);
-      ctx.fillStyle = '#4ade80'; ctx.fillRect(0, cy + 110, c.width, c.height);
-
-      const sep = ripped ? 75 : stretchAmt * 90;
-      const drop = ripped ? 55 : 0;
-
-      // Big Chunky Shoulders, Torso & Long Gorilla Arms
-      ctx.fillStyle = ape.hexFur;
-      ctx.fillRect(cx - 72 - sep, cy - 55 + drop, 72, 135);
-      ctx.fillRect(cx + sep, cy - 55 + drop, 72, 135);
-      ctx.fillRect(cx - 115 - sep, cy - 45 + drop, 38, 150);
-      ctx.fillRect(cx + 77 + sep, cy - 45 + drop, 38, 150);
-
-      // Gray Belly & Hands
-      ctx.fillStyle = ape.hexSkin;
-      ctx.fillRect(cx - 50 - sep, cy - 30 + drop, 50, 95);
-      ctx.fillRect(cx + sep, cy - 30 + drop, 50, 95);
-      ctx.fillRect(cx - 112 - sep, cy + 95 + drop, 32, 26);
-      ctx.fillRect(cx + 80 + sep, cy + 95 + drop, 32, 26);
-
-      // Yellow Cheese Inside!
-      if (ripped || stretchAmt > 0.05) {
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(cx - sep - 10, cy - 48 + drop, sep * 2 + 20, 120);
-      }
-
-      // Big Head & Face
-      const hy = ripped ? cy + 75 : cy - 110;
-      ctx.fillStyle = ape.hexFur;
-      ctx.beginPath(); ctx.arc(cx, hy, 58, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = ape.hexSkin;
-      ctx.beginPath(); ctx.arc(cx, hy + 8, 38, 0, Math.PI * 2); ctx.fill();
-
-      ctx.fillStyle = '#0f172a';
-      if (ripped) {
-        ctx.fillRect(cx - 22, hy - 2, 14, 4);
-        ctx.fillRect(cx + 8, hy - 2, 14, 4);
-        ctx.fillRect(cx - 16, hy + 18, 32, 4);
-      } else {
-        ctx.beginPath(); ctx.arc(cx - 15, hy - 2, 5.5, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(cx + 15, hy - 2, 5.5, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(cx, hy + 14, 15, 0, Math.PI); ctx.stroke();
-      }
-      requestAnimationFrame(draw2D);
+    let actx = null;
+    function sfx(type) {
+      try {
+        if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+        if (actx.state === 'suspended') actx.resume();
+        const o = actx.createOscillator(), g = actx.createGain();
+        o.connect(g); g.connect(actx.destination);
+        const t = actx.currentTime;
+        if (type === 'rip') {
+          o.type = 'sawtooth'; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.35);
+          g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.35);
+          o.start(t); o.stop(t + 0.35);
+        } else if (type === 'punch') {
+          o.type = 'triangle'; o.frequency.setValueAtTime(240, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.2);
+          g.gain.setValueAtTime(0.3, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.2);
+          o.start(t); o.stop(t + 0.2);
+        } else if (type === 'burp') {
+          o.type = 'sawtooth'; o.frequency.setValueAtTime(95, t); o.frequency.linearRampToValueAtTime(65, t + 0.3);
+          g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.3);
+          o.start(t); o.stop(t + 0.3);
+        } else {
+          o.type = 'sine'; o.frequency.setValueAtTime(340, t); o.frequency.exponentialRampToValueAtTime(620, t + 0.12);
+          g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.12);
+          o.start(t); o.stop(t + 0.12);
+        }
+      } catch (e) {}
     }
-    draw2D();
 
-    // Full WebXR VR Engine
+    function setTool(t) {
+      tool = t;
+      ['grab', 'knife', 'tape'].forEach(id => {
+        const el = document.getElementById('tool-' + id);
+        if (el) {
+          el.classList.toggle('active', id === t);
+          el.classList.toggle('alt', id !== t);
+        }
+      });
+    }
+    function cycleApe() { apeIdx = (apeIdx + 1) % APES.length; sfx('pop'); }
+    function cycleFill() { fillIdx = (fillIdx + 1) % FILLS.length; sfx('pop'); }
+    function toggleSlow() { slowMo = !slowMo; document.getElementById('btn-slow').classList.toggle('active', slowMo); }
+
+    function spawnBurst(x, y) {
+      const f = FILLS[fillIdx];
+      for (let i = 0; i < 24; i++) {
+        particles.push({
+          x, y, vx: (Math.random() - 0.5) * 14, vy: (Math.random() - 0.7) * 14,
+          r: 5 + Math.random() * 7, col: i % 2 === 0 ? f.c1 : f.c2, life: 1
+        });
+      }
+    }
+
+    function doCheesePull() {
+      if (ripped) return;
+      ripped = true; taped = false;
+      hands[0].grab = false; hands[1].grab = false;
+      halves = { lx: -45, ly: 20, lrot: -0.35, rx: 45, ry: 20, rrot: 0.35, hx: 15, hy: 65, hrot: 0.5 };
+      spawnBurst(ape.x, ape.y);
+      sfx('rip');
+    }
+
+    function doPunch() {
+      sfx('punch');
+      ape.vx = (Math.random() - 0.5) * 18;
+      ape.vy = -21;
+      ape.vrot = (Math.random() - 0.5) * 0.28;
+    }
+
+    function doPump() {
+      if (ripped) return;
+      inflation += 0.22;
+      sfx('pop');
+      if (inflation >= 1.95) doCheesePull();
+    }
+
+    function doFeed() {
+      if (ripped) return;
+      belly += 0.24;
+      sfx('burp');
+      burps.push({ x: ape.x, y: ape.y - 75, life: 1 });
+      if (belly >= 1.95) doCheesePull();
+    }
+
+    function resetAll() {
+      ripped = false; taped = false; inflation = 1; belly = 1;
+      ape = { x: 450, y: 285, vx: 0, vy: 0, rot: 0, vrot: 0 };
+      halves = { lx: 0, ly: 0, lrot: 0, rx: 0, ry: 0, rrot: 0, hx: 0, hy: 0, hrot: 0 };
+      sfx('pop');
+    }
+
+    let activePtr = -1;
+    canvas.addEventListener('pointerdown', e => {
+      const rect = canvas.getBoundingClientRect();
+      const px = (e.clientX - rect.left) * (900 / rect.width);
+      const py = (e.clientY - rect.top) * (540 / rect.height);
+      const d0 = Math.hypot(px - hands[0].x, py - hands[0].y);
+      const d1 = Math.hypot(px - hands[1].x, py - hands[1].y);
+      activePtr = d0 < d1 ? 0 : 1;
+      hands[activePtr].x = px; hands[activePtr].y = py;
+      if (tool === 'grab') hands[activePtr].grab = true;
+      if (tool === 'knife' && Math.hypot(px - ape.x, py - ape.y) < 120) doCheesePull();
+      if (tool === 'tape' && ripped) { taped = true; ripped = false; sfx('pop'); }
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (activePtr < 0) return;
+      const rect = canvas.getBoundingClientRect();
+      hands[activePtr].x = (e.clientX - rect.left) * (900 / rect.width);
+      hands[activePtr].y = (e.clientY - rect.top) * (540 / rect.height);
+    });
+    window.addEventListener('pointerup', () => {
+      if (activePtr >= 0) {
+        if (hands[activePtr].grab && !ripped) {
+          ape.vx = (hands[activePtr].x - hands[activePtr].px) * 1.05;
+          ape.vy = (hands[activePtr].y - hands[activePtr].py) * 1.05;
+        }
+        hands[activePtr].grab = false;
+        activePtr = -1;
+      }
+    });
+
+    const off = document.createElement('canvas');
+    off.width = 900; off.height = 540;
+    const g = off.getContext('2d');
+
+    function draw2DVRArena() {
+      const ch = APES[apeIdx], fl = FILLS[fillIdx];
+      const W = 900, H = 540;
+
+      // 1. 3D Perspective VR Room Walls & Floor
+      g.fillStyle = '#1e293b'; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#334155'; g.fillRect(160, 60, 580, 310);
+      g.fillStyle = '#273449';
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(160, 60); g.lineTo(160, 370); g.lineTo(0, 470); g.fill();
+      g.beginPath(); g.moveTo(W, 0); g.lineTo(740, 60); g.lineTo(740, 370); g.lineTo(W, 470); g.fill();
+      g.fillStyle = '#22c55e';
+      g.beginPath(); g.moveTo(0, 470); g.lineTo(160, 370); g.lineTo(740, 370); g.lineTo(W, 470); g.lineTo(W, H); g.lineTo(0, H); g.fill();
+
+      // 2. VR MIRROR ON LEFT WALL (Showing your GIANT Ape Avatar!)
+      g.save();
+      g.beginPath(); g.moveTo(24, 75); g.lineTo(140, 105); g.lineTo(140, 355); g.lineTo(24, 410); g.closePath();
+      g.fillStyle = '#bae6fd'; g.fill();
+      g.lineWidth = 6; g.strokeStyle = '#0f172a'; g.stroke();
+      g.clip();
+      // Giant Player Reflection
+      g.fillStyle = ch.fur;
+      g.beginPath(); g.arc(82, 185, 42, 0, Math.PI * 2); g.fill();
+      g.fillRect(42, 225, 80, 125);
+      // Giant Reflection Hands
+      g.beginPath(); g.arc(40 + (hands[0].x / W) * 40, 170 + (hands[0].y / H) * 110, 20, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(86 + (hands[1].x / W) * 40, 170 + (hands[1].y / H) * 110, 20, 0, Math.PI * 2); g.fill();
+      g.restore();
+
+      g.fillStyle = 'rgba(15,23,42,0.75)'; g.fillRect(340, 75, 220, 30);
+      g.fillStyle = '#4ade80'; g.font = 'bold 15px system-ui'; g.textAlign = 'center';
+      g.fillText(`${ch.name} • ${fl.name} Filling`, 450, 95);
+
+      // 3. TARGET APE CHARACTER IN CENTER
+      const bothGrab = hands[0].grab && hands[1].grab && !ripped;
+      const stretch = bothGrab ? Math.max(0, Math.hypot(hands[0].x - hands[1].x, hands[0].y - hands[1].y) - 90) * 0.35 : 0;
+      if (stretch > 55) doCheesePull();
+
+      g.save();
+      g.translate(ape.x, ape.y);
+      g.rotate(ape.rot);
+      g.scale(inflation * 0.92, inflation * 0.92);
+
+      // Left Half + Long Gorilla Arm
+      g.save();
+      g.translate(halves.lx - stretch * 0.5, halves.ly);
+      g.rotate(halves.lrot);
+      g.strokeStyle = ch.fur; g.lineWidth = 24; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(-36, -20); g.quadraticCurveTo(-82, 25, -72, 85); g.stroke();
+      g.fillStyle = ch.skin; g.beginPath(); g.arc(-72, 88, 15, 0, Math.PI * 2); g.fill();
+      g.fillStyle = ch.fur;
+      g.beginPath(); g.roundRect(-48 * belly, -45, 48 * belly, 95, [22, 0, 0, 22]); g.fill();
+      g.fillStyle = ch.skin;
+      g.beginPath(); g.roundRect(-34 * belly, -25, 34 * belly, 62, [14, 0, 0, 14]); g.fill();
+      if (ripped || stretch > 4) {
+        g.fillStyle = fl.c1; g.fillRect(-6, -40, 8, 85);
+      }
+      g.restore();
+
+      // Right Half + Long Gorilla Arm
+      g.save();
+      g.translate(halves.rx + stretch * 0.5, halves.ry);
+      g.rotate(halves.rrot);
+      g.strokeStyle = ch.fur; g.lineWidth = 24; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(36, -20); g.quadraticCurveTo(82, 25, 72, 85); g.stroke();
+      g.fillStyle = ch.skin; g.beginPath(); g.arc(72, 88, 15, 0, Math.PI * 2); g.fill();
+      g.fillStyle = ch.fur;
+      g.beginPath(); g.roundRect(0, -45, 48 * belly, 95, [0, 22, 22, 0]); g.fill();
+      g.fillStyle = ch.skin;
+      g.beginPath(); g.roundRect(0, -25, 34 * belly, 62, [0, 14, 14, 0]); g.fill();
+      if (ripped || stretch > 4) {
+        g.fillStyle = fl.c1; g.fillRect(-2, -40, 8, 85);
+      }
+      g.restore();
+
+      if (!ripped && stretch > 4) {
+        g.fillStyle = fl.c1;
+        g.fillRect(-stretch * 0.5, -36, stretch, 76);
+      }
+
+      if (taped) {
+        g.fillStyle = '#e2e8f0';
+        g.fillRect(-18, -22, 36, 10);
+        g.fillRect(-18, 14, 36, 10);
+      }
+
+      // Head & Face
+      g.save();
+      g.translate(halves.hx, -75 + halves.hy);
+      g.rotate(halves.hrot);
+      g.fillStyle = ch.fur;
+      g.beginPath(); g.arc(0, 0, 42, 0, Math.PI * 2); g.fill();
+      g.fillStyle = ch.skin;
+      g.beginPath(); g.ellipse(0, 6, 28, 23, 0, 0, Math.PI * 2); g.fill();
+
+      g.fillStyle = '#0f172a'; g.strokeStyle = '#0f172a'; g.lineWidth = 3.5;
+      if (ripped) {
+        g.beginPath(); g.moveTo(-17, -2); g.lineTo(-6, -2); g.moveTo(6, -2); g.lineTo(17, -2); g.stroke();
+        g.beginPath(); g.moveTo(-12, 14); g.lineTo(12, 14); g.stroke();
+      } else {
+        g.beginPath(); g.arc(-11, -3, 4.5, 0, Math.PI * 2); g.arc(11, -3, 4.5, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(0, 9, 12, 0.1 * Math.PI, 0.9 * Math.PI); g.stroke();
+      }
+      g.restore();
+      g.restore();
+
+      particles.forEach(p => {
+        g.fillStyle = p.col; g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill();
+      });
+      burps.forEach(b => {
+        g.fillStyle = '#bef264'; g.font = 'bold 20px system-ui'; g.fillText('💨 BURP!', b.x, b.y);
+      });
+
+      // 4. MASSIVE GIANT FIRST-PERSON PLAYER ARMS & HUGE FISTS!
+      hands.forEach((h, i) => {
+        const baseX = i === 0 ? 75 : 825;
+        const baseY = 585;
+        // Extra-Thick Giant Forearms
+        g.strokeStyle = ch.dark; g.lineWidth = 84; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(baseX, baseY); g.quadraticCurveTo((baseX + h.x) * 0.5, h.y + 85, h.x, h.y); g.stroke();
+        g.strokeStyle = ch.fur; g.lineWidth = 68;
+        g.beginPath(); g.moveTo(baseX, baseY); g.quadraticCurveTo((baseX + h.x) * 0.5, h.y + 85, h.x, h.y); g.stroke();
+
+        // Giant Hand / Fist
+        const fistR = h.grab ? 38 : 44;
+        g.fillStyle = h.grab ? '#facc15' : ch.skin;
+        g.beginPath(); g.arc(h.x, h.y, fistR, 0, Math.PI * 2); g.fill();
+        g.lineWidth = 5; g.strokeStyle = '#0f172a'; g.stroke();
+
+        // Knuckle details on giant hands
+        g.fillStyle = 'rgba(15,23,42,0.22)';
+        g.beginPath(); g.arc(h.x - 12, h.y - 8, 6, 0, Math.PI * 2); g.arc(h.x + 12, h.y - 8, 6, 0, Math.PI * 2); g.fill();
+
+        if (tool === 'knife' && i === 1) {
+          g.fillStyle = '#e2e8f0'; g.beginPath(); g.moveTo(h.x, h.y - 16); g.lineTo(h.x - 65, h.y - 80); g.lineTo(h.x + 18, h.y - 36); g.fill();
+        }
+      });
+
+      g.strokeStyle = 'rgba(0,0,0,0.45)'; g.lineWidth = 24;
+      g.strokeRect(0, 0, W, H);
+    }
+
+    function updateSim() {
+      const dt = slowMo ? 0.3 : 1.0;
+
+      if (!ripped && hands[0].grab && hands[1].grab) {
+        ape.x = (hands[0].x + hands[1].x) * 0.5;
+        ape.y = (hands[0].y + hands[1].y) * 0.5;
+        ape.vx = 0; ape.vy = 0;
+      } else if (!ripped && (hands[0].grab || hands[1].grab)) {
+        const h = hands[0].grab ? hands[0] : hands[1];
+        ape.x += (h.x - ape.x) * 0.35;
+        ape.y += (h.y - ape.y) * 0.35;
+        ape.vx = 0; ape.vy = 0;
+      } else {
+        const floorY = ripped ? 345 : 315;
+        if (ape.y < floorY || Math.abs(ape.vx) > 0.2 || Math.abs(ape.vy) > 0.2) {
+          ape.vy += 0.65 * dt;
+          ape.x += ape.vx * dt;
+          ape.y += ape.vy * dt;
+          ape.rot += ape.vrot * dt;
+
+          if (!ripped && (ape.y < 75 || ape.x < 170 || ape.x > 730)) {
+            doCheesePull();
+          }
+          if (ape.y >= floorY) {
+            ape.y = floorY; ape.vy = 0; ape.vx *= 0.7; ape.vrot = 0;
+          }
+        }
+      }
+
+      particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 0.5 * dt; p.life -= 0.025 * dt; });
+      particles = particles.filter(p => p.life > 0);
+      burps.forEach(b => { b.y -= 1.5 * dt; b.life -= 0.02 * dt; });
+      burps = burps.filter(b => b.life > 0);
+
+      hands.forEach(h => { h.px = h.x; h.py = h.y; });
+    }
+
+    let xrSession = null;
+    function browserLoop() {
+      if (!xrSession) {
+        updateSim();
+        draw2DVRArena();
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
+      }
+      requestAnimationFrame(browserLoop);
+    }
+    browserLoop();
+
     document.getElementById('vrBtn').onclick = async () => {
-      if (!navigator.xr) { log.textContent = 'WebXR not available in this tab.'; return; }
+      if (!navigator.xr) return;
       try {
         const glCanvas = document.createElement('canvas');
         const gl = glCanvas.getContext('webgl', { xrCompatible: true });
-        const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
+        xrSession = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
         await gl.makeXRCompatible();
-        session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl) });
-        const refSpace = await session.requestReferenceSpace('local-floor');
-        log.textContent = 'In VR! Hold BOTH triggers/grips & pull hands apart to Cheese Pull!';
+        xrSession.updateRenderState({ baseLayer: new XRWebGLLayer(xrSession, gl) });
+        const refSpace = await xrSession.requestReferenceSpace('local-floor');
+        xrSession.addEventListener('end', () => { xrSession = null; });
 
-        const vs = `attribute vec3 p; uniform mat4 m, v, pr; void main(){ gl_Position = pr * v * m * vec4(p, 1.0); }`;
-        const fs = `precision mediump float; uniform vec3 col; void main(){ gl_FragColor = vec4(col, 1.0); }`;
+        const vs = `attribute vec3 p; attribute vec2 uv; varying vec2 vUv; uniform mat4 v, pr;
+          void main(){ vUv = uv; gl_Position = pr * v * vec4(p, 1.0); }`;
+        const fs = `precision mediump float; uniform sampler2D tex; varying vec2 vUv;
+          void main(){ gl_FragColor = texture2D(tex, vUv); }`;
         const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; };
         const prog = gl.createProgram();
-        gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs));
-        gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
+        gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
         gl.linkProgram(prog); gl.useProgram(prog);
 
-        const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5,-0.5,0.5, 0.5,-0.5,0.5, 0.5,0.5,0.5, -0.5,0.5,0.5, -0.5,-0.5,-0.5, -0.5,0.5,-0.5, 0.5,0.5,-0.5, 0.5,-0.5,-0.5]), gl.STATIC_DRAW);
-        const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
-        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array([0,1,2,0,2,3, 4,5,6,4,6,7, 3,2,6,3,6,5, 0,4,7,0,7,1, 1,7,6,1,6,2, 0,3,5,0,5,4]), gl.STATIC_DRAW);
-        const pLoc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(pLoc); gl.vertexAttribPointer(pLoc, 3, gl.FLOAT, false, 0, 0);
-        const uM = gl.getUniformLocation(prog, 'm'), uV = gl.getUniformLocation(prog, 'v'), uPr = gl.getUniformLocation(prog, 'pr'), uCol = gl.getUniformLocation(prog, 'col');
+        const quad = new Float32Array([
+          -1.6, 0.45, -1.6,  0, 1,
+           1.6, 0.45, -1.6,  1, 1,
+           1.6, 2.35, -1.6,  1, 0,
+          -1.6, 2.35, -1.6,  0, 0
+        ]);
+        const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, quad, gl.STATIC_DRAW);
+        const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array([0,1,2, 0,2,3]), gl.STATIC_DRAW);
+        const pLoc = gl.getAttribLocation(prog, 'p'), uvLoc = gl.getAttribLocation(prog, 'uv');
+        gl.enableVertexAttribArray(pLoc); gl.vertexAttribPointer(pLoc, 3, gl.FLOAT, false, 20, 0);
+        gl.enableVertexAttribArray(uvLoc); gl.vertexAttribPointer(uvLoc, 2, gl.FLOAT, false, 20, 12);
+        const uV = gl.getUniformLocation(prog, 'v'), uPr = gl.getUniformLocation(prog, 'pr');
 
-        const box = (x, y, z, sx, sy, sz, cArr) => {
-          gl.uniform3f(uCol, cArr[0], cArr[1], cArr[2]);
-          gl.uniformMatrix4fv(uM, false, new Float32Array([sx,0,0,0, 0,sy,0,0, 0,0,sz,0, x,y,z,1]));
-          gl.drawElements(gl.TRIANGLES, 36, gl.UNSIGNED_SHORT, 0);
-        };
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
-        let apePos = [0, 1.15, -1.35];
-        let btnCooldown = 0;
-
-        const frameLoop = (t, frame) => {
-          session.requestAnimationFrame(frameLoop);
+        const xrFrame = (t, frame) => {
+          xrSession.requestAnimationFrame(xrFrame);
           const pose = frame.getViewerPose(refSpace);
           if (!pose) return;
-          const layer = session.renderState.baseLayer;
-          gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
-          gl.enable(gl.DEPTH_TEST);
-          gl.clearColor(0.53, 0.81, 0.92, 1.0);
-          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-          const hands = [];
-          const grabbing = [];
-          if (btnCooldown > 0) btnCooldown--;
-
-          for (const src of session.inputSources) {
-            if (src.gripSpace) {
+          let cIdx = 0;
+          for (const src of xrSession.inputSources) {
+            if (src.gripSpace && cIdx < 2) {
               const gp = frame.getPose(src.gripSpace, refSpace);
               if (gp) {
                 const p = gp.transform.position;
-                hands.push([p.x, p.y, p.z]);
-
-                // Touch Floating Reset Button (Green Box on Right: x=0.85, y=1.15, z=-1.1)
-                if (btnCooldown === 0 && Math.hypot(p.x - 0.85, p.y - 1.15, p.z + 1.1) < 0.25) {
-                  resetApe();
-                  apePos = [0, 1.15, -1.35];
-                  btnCooldown = 30;
-                }
-                // Touch Floating Swap Ape Button (Blue Box on Right: x=0.85, y=1.5, z=-1.1)
-                if (btnCooldown === 0 && Math.hypot(p.x - 0.85, p.y - 1.5, p.z + 1.1) < 0.25) {
-                  swapApe();
-                  btnCooldown = 30;
-                }
-
-                // Check Trigger OR Grip Button
+                hands[cIdx].x = Math.max(40, Math.min(860, 450 + p.x * 650));
+                hands[cIdx].y = Math.max(40, Math.min(500, 540 - (p.y - 0.6) * 420));
                 const b = src.gamepad ? src.gamepad.buttons : [];
                 const pressed = (b[0] && b[0].pressed) || (b[1] && b[1].pressed);
-                const distToApe = Math.hypot(p.x - apePos[0], p.y - apePos[1], p.z - apePos[2]);
-                if (pressed && distToApe < 1.35) {
-                  grabbing.push(p);
+                if (pressed && !hands[cIdx].grab && !ripped) {
+                  hands[cIdx].grab = true;
+                } else if (!pressed && hands[cIdx].grab) {
+                  if (!ripped) {
+                    ape.vx = (hands[cIdx].x - hands[cIdx].px) * 1.15;
+                    ape.vy = (hands[cIdx].y - hands[cIdx].py) * 1.15;
+                  }
+                  hands[cIdx].grab = false;
                 }
+                if (b[3] && b[3].pressed) resetAll();
+                if (b[4] && b[4].pressed) doPunch();
+                cIdx++;
               }
             }
           }
 
-          // Smooth Two-Handed Stretch & Cheese Pull Logic!
-          if (!ripped && grabbing.length >= 2) {
-            apePos[0] = (grabbing[0].x + grabbing[1].x) * 0.5;
-            apePos[1] = (grabbing[0].y + grabbing[1].y) * 0.5;
-            apePos[2] = (grabbing[0].z + grabbing[1].z) * 0.5;
-            const handDist = Math.hypot(
-              grabbing[0].x - grabbing[1].x,
-              grabbing[0].y - grabbing[1].y,
-              grabbing[0].z - grabbing[1].z
-            );
-            stretchAmt = Math.max(0, (handDist - 0.35) * 0.9);
-            if (handDist > 0.78) {
-              triggerPull();
-            }
-          } else if (!ripped && grabbing.length === 1) {
-            // Single-Hand Carry
-            apePos[0] += (grabbing[0].x - apePos[0]) * 0.35;
-            apePos[1] += (grabbing[0].y - apePos[1]) * 0.35;
-            apePos[2] += (grabbing[0].z - apePos[2]) * 0.35;
-            stretchAmt *= 0.85;
-          } else {
-            stretchAmt *= 0.85;
-          }
+          updateSim();
+          draw2DVRArena();
 
-          const ape = APES[apeIdx];
-          const cheeseCol = [0.98, 0.82, 0.08];
-          const darkCol = [0.06, 0.09, 0.14];
-          const floorCol = [0.25, 0.82, 0.45];
-          const wallCol = [0.20, 0.25, 0.35];
+          const layer = xrSession.renderState.baseLayer;
+          gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
+          gl.clearColor(0.04, 0.06, 0.1, 1.0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, off);
 
           for (const view of pose.views) {
             const vp = layer.getViewport(view);
             gl.viewport(vp.x, vp.y, vp.width, vp.height);
             gl.uniformMatrix4fv(uV, false, view.transform.inverse.matrix);
             gl.uniformMatrix4fv(uPr, false, view.projectionMatrix);
-
-            // Arena Floor & Walls
-            box(0, 0, -2, 12, 0.1, 12, floorCol);
-            box(0, 2.2, -4.5, 12, 4.4, 0.2, wallCol);
-
-            // Floating 3D VR Buttons on Right (Touch with Hand!)
-            box(0.85, 1.15, -1.1, 0.24, 0.24, 0.24, [0.13, 0.85, 0.37]); // Green = Reset
-            box(0.85, 1.50, -1.1, 0.24, 0.24, 0.24, [0.22, 0.74, 0.97]); // Blue = Swap Ape
-
-            // BIGGER REVAMPED APE MODEL
-            const ax = apePos[0], ay = apePos[1], az = apePos[2];
-            const sep = ripped ? 0.68 : (0.28 + stretchAmt * 0.55);
-            const drop = ripped ? -0.45 : 0;
-
-            // Left & Right Chunky Torso Halves
-            box(ax - sep, ay + drop, az, 0.54, 1.05, 0.58, ape.fur);
-            box(ax + sep, ay + drop, az, 0.54, 1.05, 0.58, ape.fur);
-
-            // Gray Belly Patches
-            box(ax - sep + 0.04, ay - 0.03 + drop, az + 0.28, 0.38, 0.75, 0.06, ape.skin);
-            box(ax + sep - 0.04, ay - 0.03 + drop, az + 0.28, 0.38, 0.75, 0.06, ape.skin);
-
-            // Long Muscular Gorilla Arms + Gray Hands
-            box(ax - sep - 0.40, ay - 0.08 + drop, az + 0.06, 0.24, 1.15, 0.24, ape.fur);
-            box(ax + sep + 0.40, ay - 0.08 + drop, az + 0.06, 0.24, 1.15, 0.24, ape.fur);
-            box(ax - sep - 0.40, ay - 0.68 + drop, az + 0.08, 0.22, 0.20, 0.22, ape.skin);
-            box(ax + sep + 0.40, ay - 0.68 + drop, az + 0.08, 0.22, 0.20, 0.22, ape.skin);
-
-            // Stretchy Yellow Cheese Interior!
-            if (ripped || stretchAmt > 0.04) {
-              const cheeseWidth = ripped ? 0.14 : (sep * 1.6);
-              if (ripped) {
-                box(ax - sep + 0.24, ay + drop, az, 0.12, 0.98, 0.52, cheeseCol);
-                box(ax + sep - 0.24, ay + drop, az, 0.12, 0.98, 0.52, cheeseCol);
-              } else {
-                box(ax, ay + drop, az, cheeseWidth, 0.92, 0.48, cheeseCol);
-              }
-            }
-
-            // Big Head, Gray Muzzle, Eyes & Mouth
-            const hy = ripped ? (ay - 0.22) : (ay + 0.88);
-            const hz = ripped ? (az + 0.38) : az;
-            box(ax, hy, hz, 0.72, 0.70, 0.68, ape.fur);
-            box(ax, hy - 0.05, hz + 0.30, 0.52, 0.44, 0.16, ape.skin);
-
-            // Eyes & Mouth (Closes eyes & blank mouth when ripped - still okay!)
-            box(ax - 0.13, hy + 0.08, hz + 0.39, 0.09, ripped ? 0.025 : 0.08, 0.03, darkCol);
-            box(ax + 0.13, hy + 0.08, hz + 0.39, 0.09, ripped ? 0.025 : 0.08, 0.03, darkCol);
-            box(ax, hy - 0.12, hz + 0.39, 0.24, 0.035, 0.03, darkCol);
-
-            // Player's VR Controller Hands (Highlight yellow when grabbing!)
-            hands.forEach((h, idx) => {
-              const isGrab = grabbing.length > idx;
-              box(h[0], h[1], h[2], 0.16, 0.16, 0.16, isGrab ? cheeseCol : ape.fur);
-            });
+            gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
           }
         };
-        session.requestAnimationFrame(frameLoop);
-      } catch (err) {
-        log.textContent = 'VR Error: ' + err.message;
-      }
+        xrSession.requestAnimationFrame(xrFrame);
+      } catch (e) {}
     };
   </script>
 </body>
