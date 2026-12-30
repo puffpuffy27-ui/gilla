@@ -5,184 +5,163 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Gilla VR</title>
   <style>
-    body { margin: 0; overflow: hidden; background: #87ceeb; font-family: sans-serif; color: #fff; }
-    #ui {
-      position: fixed; top: 14px; left: 14px; z-index: 10;
-      background: rgba(15, 23, 42, 0.88); padding: 14px; border-radius: 12px;
-      border: 2px solid #4ade80; max-width: 300px;
-    }
-    button {
-      background: #22c55e; color: #052e16; border: none; padding: 12px 18px;
-      border-radius: 10px; font-weight: 900; font-size: 16px; cursor: pointer; margin: 4px 2px;
-    }
-    button.alt { background: #334155; color: #fff; font-size: 14px; padding: 10px 14px; }
+    body { margin: 0; overflow: hidden; background: #87ceeb; font-family: sans-serif; color: #fff; text-align: center; }
+    #bar { position: fixed; top: 12px; left: 12px; right: 12px; z-index: 20; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+    button { background: #22c55e; color: #052e16; border: none; padding: 12px 18px; border-radius: 10px; font-weight: 900; font-size: 16px; cursor: pointer; }
+    button.alt { background: #1e293b; color: #fff; }
+    #log { position: fixed; bottom: 12px; left: 12px; right: 12px; background: rgba(0,0,0,0.75); padding: 8px; border-radius: 8px; font-size: 13px; z-index: 20; }
     canvas { display: block; width: 100vw; height: 100vh; }
   </style>
 </head>
 <body>
-  <div id="ui">
-    <h2 style="margin:0 0 6px;color:#4ade80">🦍 Gilla VR</h2>
-    <p id="msg" style="margin:0 0 10px;font-size:13px">Ready! Pull both triggers or tap Cheese Pull.</p>
-    <button id="vrBtn">🥽 ENTER VR</button><br>
-    <button class="alt" onclick="ripped=true">🧀 Cheese Pull</button>
-    <button class="alt" onclick="ripped=false">🔄 Reset</button>
+  <div id="bar">
+    <button id="vrBtn">🥽 ENTER VR</button>
+    <button class="alt" onclick="ripped = true">🧀 Cheese Pull</button>
+    <button class="alt" onclick="ripped = false">🔄 Reset</button>
   </div>
+  <div id="log">Status: Page Loaded! Tap Cheese Pull or ENTER VR.</div>
   <canvas id="c"></canvas>
 
   <script>
-    const canvas = document.getElementById('c');
-    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
-    const msg = document.getElementById('msg');
-    const vrBtn = document.getElementById('vrBtn');
-    let ripped = false, xrSession = null, xrRefSpace = null;
+    const c = document.getElementById('c');
+    const ctx = c.getContext('2d');
+    const log = document.getElementById('log');
+    let ripped = false;
 
-    if (!gl) { msg.textContent = 'WebGL disabled in browser settings.'; }
+    // Guaranteed 2D Canvas View so Gilla ALWAYS shows immediately
+    function draw2D() {
+      c.width = window.innerWidth;
+      c.height = window.innerHeight;
+      const cx = c.width / 2, cy = c.height / 2 + 20;
 
-    const vs = `attribute vec3 p; uniform mat4 m, v, pr; void main(){ gl_Position = pr * v * m * vec4(p, 1.0); }`;
-    const fs = `precision mediump float; uniform vec3 col; void main(){ gl_FragColor = vec4(col, 1.0); }`;
-    function sh(t, s) { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; }
-    const prog = gl.createProgram();
-    gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs));
-    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
-    gl.linkProgram(prog);
-    gl.useProgram(prog);
+      // Sky & Floor
+      ctx.fillStyle = '#87ceeb'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.fillStyle = '#4ade80'; ctx.fillRect(0, cy + 90, c.width, c.height);
 
-    const vtx = new Float32Array([
-      -0.5,-0.5, 0.5,  0.5,-0.5, 0.5,  0.5, 0.5, 0.5, -0.5, 0.5, 0.5,
-      -0.5,-0.5,-0.5, -0.5, 0.5,-0.5,  0.5, 0.5,-0.5,  0.5,-0.5,-0.5
-    ]);
-    const idx = new Uint16Array([
-      0,1,2, 0,2,3,  4,5,6, 4,6,7,  3,2,6, 3,6,5,
-      0,4,7, 0,7,1,  1,7,6, 1,6,2,  0,3,5, 0,5,4
-    ]);
-    const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, vtx, gl.STATIC_DRAW);
-    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
-    const pLoc = gl.getAttribLocation(prog, 'p');
-    gl.enableVertexAttribArray(pLoc);
-    gl.vertexAttribPointer(pLoc, 3, gl.FLOAT, false, 0, 0);
+      const sep = ripped ? 65 : 0;
+      const drop = ripped ? 45 : 0;
 
-    const uM = gl.getUniformLocation(prog, 'm');
-    const uV = gl.getUniformLocation(prog, 'v');
-    const uPr = gl.getUniformLocation(prog, 'pr');
-    const uCol = gl.getUniformLocation(prog, 'col');
+      // Left Half + Arm
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(cx - 55 - sep, cy - 40 + drop, 55, 110);
+      ctx.fillRect(cx - 85 - sep, cy - 30 + drop, 28, 115);
+      // Right Half + Arm
+      ctx.fillRect(cx + sep, cy - 40 + drop, 55, 110);
+      ctx.fillRect(cx + 57 + sep, cy - 30 + drop, 28, 115);
 
-    function box(x, y, z, sx, sy, sz, r, g, b) {
-      gl.uniform3f(uCol, r, g, b);
-      gl.uniformMatrix4fv(uM, false, new Float32Array([
-        sx,0,0,0, 0,sy,0,0, 0,0,sz,0, x,y,z,1
-      ]));
-      gl.drawElements(gl.TRIANGLES, 36, gl.UNSIGNED_SHORT, 0);
-    }
-
-    function drawScene(viewMat, projMat, hands) {
-      gl.uniformMatrix4fv(uV, false, viewMat);
-      gl.uniformMatrix4fv(uPr, false, projMat);
-
-      // Green Floor & Back Wall
-      box(0, 0.0, -2.5, 10, 0.1, 10, 0.25, 0.82, 0.45);
-      box(0, 2.0, -5.0, 10, 4.0, 0.2, 0.2, 0.25, 0.35);
-
-      const sep = ripped ? 0.55 : 0.21;
-      const drop = ripped ? -0.35 : 0.0;
-
-      // Left & Right Green Torso Halves + Gray Belly + Arms
-      box(-sep, 1.05 + drop, -2.0, 0.4, 0.85, 0.45, 0.13, 0.77, 0.37);
-      box( sep, 1.05 + drop, -2.0, 0.4, 0.85, 0.45, 0.13, 0.77, 0.37);
-      box(-sep + 0.03, 1.05 + drop, -1.76, 0.28, 0.6, 0.04, 0.8, 0.84, 0.88);
-      box( sep - 0.03, 1.05 + drop, -1.76, 0.28, 0.6, 0.04, 0.8, 0.84, 0.88);
-      box(-sep - 0.32, 0.95 + drop, -1.95, 0.18, 0.9, 0.18, 0.13, 0.77, 0.37);
-      box( sep + 0.32, 0.95 + drop, -1.95, 0.18, 0.9, 0.18, 0.13, 0.77, 0.37);
+      // Gray Belly
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(cx - 38 - sep, cy - 20 + drop, 38, 75);
+      ctx.fillRect(cx + sep, cy - 20 + drop, 38, 75);
 
       // Yellow Cheese Inside when Pulled!
       if (ripped) {
-        box(-sep + 0.18, 1.05 + drop, -2.0, 0.08, 0.8, 0.4, 0.98, 0.8, 0.08);
-        box( sep - 0.18, 1.05 + drop, -2.0, 0.08, 0.8, 0.4, 0.98, 0.8, 0.08);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(cx - sep - 8, cy - 35 + drop, 12, 100);
+        ctx.fillRect(cx + sep - 4, cy - 35 + drop, 12, 100);
       }
 
-      // Gilla Head, Gray Face, Eyes & Smile
-      const hy = ripped ? 0.85 : 1.78;
-      const hz = ripped ? -1.65 : -2.0;
-      box(0, hy, hz, 0.58, 0.58, 0.58, 0.13, 0.77, 0.37);
-      box(0, hy - 0.04, hz + 0.25, 0.42, 0.36, 0.15, 0.8, 0.84, 0.88);
-      box(-0.1, hy + 0.05, hz + 0.33, 0.06, ripped ? 0.02 : 0.06, 0.02, 0.05, 0.05, 0.1);
-      box( 0.1, hy + 0.05, hz + 0.33, 0.06, ripped ? 0.02 : 0.06, 0.02, 0.05, 0.05, 0.1);
-      box(0, hy - 0.1, hz + 0.33, 0.18, 0.03, 0.02, 0.05, 0.05, 0.1);
+      // Head (Drops & Closes Eyes when Ripped - Still Okay!)
+      const hy = ripped ? cy + 55 : cy - 85;
+      ctx.fillStyle = '#22c55e';
+      ctx.beginPath(); ctx.arc(cx, hy, 45, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath(); ctx.arc(cx, hy + 5, 30, 0, Math.PI * 2); ctx.fill();
 
-      // Live VR Controller Hands
-      hands.forEach(h => box(h[0], h[1], h[2], 0.14, 0.14, 0.14, 0.13, 0.77, 0.37));
+      ctx.fillStyle = '#0f172a';
+      if (ripped) {
+        ctx.fillRect(cx - 16, hy - 2, 10, 3);
+        ctx.fillRect(cx + 6, hy - 2, 10, 3);
+        ctx.fillRect(cx - 12, hy + 14, 24, 3);
+      } else {
+        ctx.beginPath(); ctx.arc(cx - 11, hy - 2, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx + 11, hy - 2, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx, hy + 10, 12, 0, Math.PI); ctx.stroke();
+      }
+
+      requestAnimationFrame(draw2D);
     }
+    draw2D();
 
-    function persp(fov, asp, n, f) {
-      const t = Math.tan(fov / 2);
-      return new Float32Array([1/(asp*t),0,0,0, 0,1/t,0,0, 0,0,(f+n)/(n-f),-1, 0,0,(2*f*n)/(n-f),0]);
-    }
-    const flatView = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,-1.35,0,1]);
-
-    function renderFlat() {
-      if (xrSession) return;
-      canvas.width = window.innerWidth; canvas.height = window.innerHeight;
-      gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.enable(gl.DEPTH_TEST);
-      gl.clearColor(0.53, 0.81, 0.92, 1.0);
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      drawScene(flatView, persp(1.1, canvas.width / canvas.height, 0.05, 50), []);
-      requestAnimationFrame(renderFlat);
-    }
-    if (gl) renderFlat();
-
-    vrBtn.onclick = async () => {
-      if (!navigator.xr) { msg.textContent = 'WebXR not supported here.'; return; }
+    // Real WebXR VR Mode Button
+    document.getElementById('vrBtn').onclick = async () => {
+      if (!navigator.xr) { log.textContent = 'WebXR not available in this tab.'; return; }
       try {
-        xrSession = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
+        const glCanvas = document.createElement('canvas');
+        const gl = glCanvas.getContext('webgl', { xrCompatible: true });
+        const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
         await gl.makeXRCompatible();
-        xrSession.updateRenderState({ baseLayer: new XRWebGLLayer(xrSession, gl) });
-        xrRefSpace = await xrSession.requestReferenceSpace('local-floor');
-        xrSession.addEventListener('end', () => { xrSession = null; renderFlat(); });
+        session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl) });
+        const refSpace = await session.requestReferenceSpace('local-floor');
+        log.textContent = 'Inside VR! Pull both triggers to Cheese Pull!';
 
-        function onXRFrame(t, frame) {
-          xrSession.requestAnimationFrame(onXRFrame);
-          const pose = frame.getViewerPose(xrRefSpace);
+        const vs = `attribute vec3 p; uniform mat4 m, v, pr; void main(){ gl_Position = pr * v * m * vec4(p, 1.0); }`;
+        const fs = `precision mediump float; uniform vec3 col; void main(){ gl_FragColor = vec4(col, 1.0); }`;
+        const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; };
+        const prog = gl.createProgram();
+        gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs));
+        gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
+        gl.linkProgram(prog); gl.useProgram(prog);
+
+        const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5,-0.5,0.5, 0.5,-0.5,0.5, 0.5,0.5,0.5, -0.5,0.5,0.5, -0.5,-0.5,-0.5, -0.5,0.5,-0.5, 0.5,0.5,-0.5, 0.5,-0.5,-0.5]), gl.STATIC_DRAW);
+        const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array([0,1,2,0,2,3, 4,5,6,4,6,7, 3,2,6,3,6,5, 0,4,7,0,7,1, 1,7,6,1,6,2, 0,3,5,0,5,4]), gl.STATIC_DRAW);
+        const pLoc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(pLoc); gl.vertexAttribPointer(pLoc, 3, gl.FLOAT, false, 0, 0);
+        const uM = gl.getUniformLocation(prog, 'm'), uV = gl.getUniformLocation(prog, 'v'), uPr = gl.getUniformLocation(prog, 'pr'), uCol = gl.getUniformLocation(prog, 'col');
+
+        const box = (x, y, z, sx, sy, sz, r, g, b) => {
+          gl.uniform3f(uCol, r, g, b);
+          gl.uniformMatrix4fv(uM, false, new Float32Array([sx,0,0,0, 0,sy,0,0, 0,0,sz,0, x,y,z,1]));
+          gl.drawElements(gl.TRIANGLES, 36, gl.UNSIGNED_SHORT, 0);
+        };
+
+        const frameLoop = (t, frame) => {
+          session.requestAnimationFrame(frameLoop);
+          const pose = frame.getViewerPose(refSpace);
           if (!pose) return;
-
-          const layer = xrSession.renderState.baseLayer;
+          const layer = session.renderState.baseLayer;
           gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
           gl.enable(gl.DEPTH_TEST);
           gl.clearColor(0.53, 0.81, 0.92, 1.0);
           gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-          const hands = [];
-          let grabbingHands = [];
-          for (const src of xrSession.inputSources) {
+          const hands = [], grabbing = [];
+          for (const src of session.inputSources) {
             if (src.gripSpace) {
-              const gPose = frame.getPose(src.gripSpace, xrRefSpace);
-              if (gPose) {
-                const p = gPose.transform.position;
+              const gp = frame.getPose(src.gripSpace, refSpace);
+              if (gp) {
+                const p = gp.transform.position;
                 hands.push([p.x, p.y, p.z]);
-                const triggerPressed = src.gamepad && src.gamepad.buttons[0] && src.gamepad.buttons[0].pressed;
-                if (triggerPressed && Math.hypot(p.x, p.y - 1.1, p.z + 2.0) < 1.2) {
-                  grabbingHands.push(p);
-                }
+                if (src.gamepad && src.gamepad.buttons[0] && src.gamepad.buttons[0].pressed) grabbing.push(p);
               }
             }
           }
-          if (!ripped && grabbingHands.length >= 2) {
-            const d = Math.hypot(
-              grabbingHands[0].x - grabbingHands[1].x,
-              grabbingHands[0].y - grabbingHands[1].y,
-              grabbingHands[0].z - grabbingHands[1].z
-            );
-            if (d > 0.85) ripped = true;
+          if (!ripped && grabbing.length >= 2 && Math.hypot(grabbing[0].x - grabbing[1].x, grabbing[0].y - grabbing[1].y, grabbing[0].z - grabbing[1].z) > 0.8) {
+            ripped = true;
           }
 
           for (const view of pose.views) {
             const vp = layer.getViewport(view);
             gl.viewport(vp.x, vp.y, vp.width, vp.height);
-            drawScene(view.transform.inverse.matrix, view.projectionMatrix, hands);
+            gl.uniformMatrix4fv(uV, false, view.transform.inverse.matrix);
+            gl.uniformMatrix4fv(uPr, false, view.projectionMatrix);
+
+            box(0, 0, -2, 10, 0.1, 10, 0.25, 0.82, 0.45);
+            const sep = ripped ? 0.55 : 0.21, drop = ripped ? -0.35 : 0;
+            box(-sep, 1.0 + drop, -1.6, 0.4, 0.85, 0.45, 0.13, 0.77, 0.37);
+            box( sep, 1.0 + drop, -1.6, 0.4, 0.85, 0.45, 0.13, 0.77, 0.37);
+            if (ripped) {
+              box(-sep + 0.18, 1.0 + drop, -1.6, 0.08, 0.8, 0.4, 0.98, 0.8, 0.08);
+              box( sep - 0.18, 1.0 + drop, -1.6, 0.08, 0.8, 0.4, 0.98, 0.8, 0.08);
+            }
+            box(0, ripped ? 0.8 : 1.72, ripped ? -1.3 : -1.6, 0.55, 0.55, 0.55, 0.13, 0.77, 0.37);
+            hands.forEach(h => box(h[0], h[1], h[2], 0.14, 0.14, 0.14, 0.13, 0.77, 0.37));
           }
-        }
-        xrSession.requestAnimationFrame(onXRFrame);
-      } catch (e) {
-        msg.textContent = 'VR Error: ' + e.message;
+        };
+        session.requestAnimationFrame(frameLoop);
+      } catch (err) {
+        log.textContent = 'VR Error: ' + err.message;
       }
     };
   </script>
